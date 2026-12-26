@@ -212,7 +212,11 @@ public class ContractService {
             c.setMaxOccupants(req.getMaxOccupants());
         }
         if (req.getNoticeDays() != null) c.setNoticeDays(req.getNoticeDays());
-        if (req.getTerms() != null && !req.getTerms().isBlank()) c.setTerms(req.getTerms().trim());
+        if (req.getTerms() != null) {
+            // trước đây gửi điều khoản toàn khoảng trắng vẫn báo thành công (bị bỏ qua lặng lẽ)
+            if (req.getTerms().isBlank()) throw new IllegalArgumentException("Điều khoản hợp đồng không được để trống");
+            c.setTerms(req.getTerms().trim());
+        }
         if (req.getNote() != null) c.setNote(blankToNull(req.getNote()));
         c.setContentHash(contentHash(c));
         c.setUpdatedAt(LocalDateTime.now());
@@ -263,6 +267,14 @@ public class ContractService {
             st = Enum.DepositStatus.valueOf(req.getStatus().trim().toUpperCase());
         } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException("Trạng thái cọc không hợp lệ");
+        }
+        // Trước đây đổi tự do: hợp đồng chưa nhận cọc (UNPAID, 0đ) vẫn ghi được "Đã hoàn cọc" / "Mất cọc"
+        if ((st == Enum.DepositStatus.REFUNDED || st == Enum.DepositStatus.FORFEITED) && c.getDepositStatus() != Enum.DepositStatus.PAID) {
+            throw new IllegalArgumentException("Chỉ hoàn cọc / giữ cọc khi đã nhận cọc");
+        }
+        java.math.BigDecimal tienCoc = req.getAmount() != null && c.getStatus() == Enum.ContractStatus.ACTIVE ? req.getAmount() : c.getDepositAmount();
+        if (st == Enum.DepositStatus.PAID && (tienCoc == null || tienCoc.signum() <= 0)) {
+            throw new IllegalArgumentException("Số tiền cọc phải lớn hơn 0 khi xác nhận đã nhận cọc");
         }
         String before = snapshot(c);
         c.setDepositStatus(st);
