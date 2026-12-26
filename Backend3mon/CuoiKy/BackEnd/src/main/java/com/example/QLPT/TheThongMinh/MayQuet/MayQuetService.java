@@ -574,7 +574,11 @@ public class MayQuetService {
                     String ref = str(it.get("offlineRef"));
                     if (ref.isEmpty() || loanRepository.findByOfflineRef(ref).isPresent()) continue;
                     SharedItem item = itemRepository.findById(num(it.get("itemId"))).orElse(null);
-                    if (item == null) continue;
+                    // như mượn online: chỉ đồ của khu trọ có phòng của thẻ (trước đây ghi được mượn đồ của khu khác)
+                    if (item == null || c.getRoom() == null || !item.getProperty().getId().equals(c.getRoom().getProperty().getId())) {
+                        canhBao.add("Bỏ qua mượn offline " + ref + ": vật dụng #" + num(it.get("itemId")) + " không thuộc khu trọ của thẻ " + c.getCardUid());
+                        continue;
+                    }
                     loanRepository.save(ItemLoan.builder().item(item).card(c).tenantId(c.getTenant().getId())
                             .borrowedAt(thoiDiem(at)).borrowDevice(terminalId + " (offline)").offlineRef(ref).build());
                     logOffline(c, Enum.CardAccessAction.ITEM_BORROW, terminalId, "Mượn: " + item.getName(), at);
