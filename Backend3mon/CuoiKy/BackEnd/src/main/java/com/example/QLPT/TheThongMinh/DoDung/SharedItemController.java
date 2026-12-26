@@ -56,8 +56,11 @@ public class SharedItemController {
     private static Integer num(Object o) {
         if (o == null) return null;
         try {
-            return o instanceof Number n ? n.intValue() : Integer.parseInt(String.valueOf(o).trim());
-        } catch (NumberFormatException e) {
+            // Số thập phân (2.5) trước đây bị cắt thành 2 âm thầm; số quá lớn tràn int
+            java.math.BigDecimal v = new java.math.BigDecimal(String.valueOf(o).trim());
+            if (v.stripTrailingZeros().scale() > 0) throw new IllegalArgumentException("Số lượng phải là số nguyên");
+            return v.intValueExact();
+        } catch (NumberFormatException | ArithmeticException e) {
             throw new IllegalArgumentException("Số lượng không hợp lệ");
         }
     }
