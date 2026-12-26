@@ -55,7 +55,7 @@ Mỗi lỗi sửa trong một commit riêng; cột "Commit" ghi mã commit.
 
 - 42 lỗi đã sửa, mỗi lỗi một commit trên nhánh `kiem-thu-dem-27-12` (chưa đẩy lên GitHub).
 - Test backend: 59 test, 0 lỗi, 1 bỏ qua (`CardSystemE2ETest` – xem dưới). Chạy lại toàn bộ script fuzz sau lần sửa cuối: không còn lỗi mới
-  (các dòng "LỖI" còn lại chỉ là ca hợp lệ đã chạy ở lần trước nên nay trùng dữ liệu: phòng đã có người, kỳ đã chốt, tủ/dịch vụ đã tồn tại).
+  (các dòng "LỖI" còn lại chỉ là ca hợp lệ đã chạy ở lần trước nên nay trùng dữ liệu: phòng đã có người, kỳ đã chốt, tủ/dịch vụ đã tồn tại; riêng `page=-5`, `size=-1` ở danh sách thẻ trả 200 vì server cố ý kẹp về page ≥ 0, size 1–50 – chấp nhận được).
 - Đã kiểm trên tablet (app người thuê + kiosk): 4 tab người thuê, hóa đơn + ảnh công tơ, thanh toán, đổi PIN, cài đặt dùng thẻ khi mất server,
   kiosk (PIN sai/đúng, vào cổng, tủ, mượn/trả, thanh toán ví), bị khóa tài khoản giữa chừng.
 - Phần C# (#24, #31) chỉ rà mã và kiểm cú pháp bằng semgrep (máy Linux không có .NET để biên dịch) – cần build thử trên Windows.
