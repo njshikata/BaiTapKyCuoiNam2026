@@ -58,6 +58,7 @@ public class UserService {
                 .roomNumber(room.getRoomNumber())
                 .propertyAddress(room.getProperty().getAddress())
                 .basePrice(room.getBasePrice())
+                .monthlyRent(activeContract.getMonthlyRent() != null ? activeContract.getMonthlyRent() : room.getBasePrice())
                 .build();
     }
 

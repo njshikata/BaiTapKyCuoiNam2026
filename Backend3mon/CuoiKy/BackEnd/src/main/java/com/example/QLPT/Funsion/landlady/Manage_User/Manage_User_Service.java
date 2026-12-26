@@ -85,7 +85,7 @@ public class Manage_User_Service {
                             .roomId(contract.getRoom().getId())
                             .propertyName(contract.getRoom().getProperty() != null ? contract.getRoom().getProperty().getName() : "Không xác định")
                             .roomNumber(contract.getRoom().getRoomNumber())
-                            .price(contract.getRoom().getBasePrice())
+                            .price(contract.getMonthlyRent() != null ? contract.getMonthlyRent() : contract.getRoom().getBasePrice())
                             .isPaidThisMonth(isPaid)
                             .build();
                 })
@@ -255,7 +255,7 @@ public class Manage_User_Service {
                             .roomId(contract.getRoom().getId())
                             .propertyName(contract.getRoom().getProperty() != null ? contract.getRoom().getProperty().getName() : "Không xác định")
                             .roomNumber(contract.getRoom().getRoomNumber())
-                            .price(contract.getRoom().getBasePrice())
+                            .price(contract.getMonthlyRent() != null ? contract.getMonthlyRent() : contract.getRoom().getBasePrice())
                             .isPaidThisMonth(isPaid)
                             .build();
                 })

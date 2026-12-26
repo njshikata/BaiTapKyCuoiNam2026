@@ -6,6 +6,8 @@ class MyRoomResponse {
   String roomNumber;
   String? propertyAddress;
   double basePrice;
+  /// Giá thuê theo hợp đồng (số người thuê thực trả); server cũ chưa có thì dùng giá phòng.
+  double monthlyRent;
 
   MyRoomResponse({
     required this.roomId,
@@ -13,6 +15,7 @@ class MyRoomResponse {
     required this.roomNumber,
     this.propertyAddress,
     required this.basePrice,
+    required this.monthlyRent,
   });
 
   factory MyRoomResponse.fromJson(Map<String, dynamic> json) {
@@ -22,6 +25,7 @@ class MyRoomResponse {
       roomNumber: json['roomNumber']?.toString() ?? '',
       propertyAddress: json['propertyAddress']?.toString(),
       basePrice: double.tryParse(json['basePrice']?.toString() ?? '0') ?? 0.0,
+      monthlyRent: double.tryParse((json['monthlyRent'] ?? json['basePrice'])?.toString() ?? '0') ?? 0.0,
     );
   }
 }

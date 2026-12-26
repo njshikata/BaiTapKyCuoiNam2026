@@ -582,8 +582,8 @@ class _UserScreenState extends State<UserScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text("Giá phòng gốc:", style: TextStyle(color: Colors.white, fontSize: 14)),
-                      Text(formatCurrency.format(_myRoom!.basePrice), style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+                      const Text("Giá thuê / tháng:", style: TextStyle(color: Colors.white, fontSize: 14)),
+                      Text(formatCurrency.format(_myRoom!.monthlyRent), style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
                     ],
                   )
                 ],

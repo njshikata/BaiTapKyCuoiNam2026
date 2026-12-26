@@ -15,6 +15,8 @@ public class UserDTO {
         private String roomNumber;
         private String propertyAddress;
         private BigDecimal basePrice;
+        /** Giá thuê theo hợp đồng đang ở (người thuê trả số này, có thể khác giá niêm yết của phòng). */
+        private BigDecimal monthlyRent;
     }
 
     // Lịch sử hóa đơn của khách

@@ -150,7 +150,7 @@ public class ServiceRoomService {
                 } else {
                     // SỬA LỖI TẠI ĐÂY: NẾU CHƯA CHỐT SỐ (Chưa có hóa đơn) THÌ PHẢI TÍNH TỔNG TIỀN TẠM TÍNH
                     // Tổng tiền = Tiền phòng + Tất cả các dịch vụ cố định (Wifi, Vệ sinh...) TRỪ Điện/Nước
-                    totalAmount = room.getBasePrice();
+                    totalAmount = contract.getMonthlyRent() != null ? contract.getMonthlyRent() : room.getBasePrice();
                     if(totalAmount == null) {
                         totalAmount = BigDecimal.ZERO;
                     }
@@ -271,7 +271,8 @@ public class ServiceRoomService {
                 total = current.getTotalAmount();
                 paid = current.getStatus() == Enum.InvoiceStatus.PAID;
             } else {
-                total = room.getBasePrice() != null ? room.getBasePrice() : BigDecimal.ZERO;
+                total = contract.getMonthlyRent() != null ? contract.getMonthlyRent()
+                        : (room.getBasePrice() != null ? room.getBasePrice() : BigDecimal.ZERO);
                 java.util.Map<Long, RoomService> assigned = rsByRoom.getOrDefault(room.getId(), java.util.Map.of());
                 for (Service sv : catalog) {
                     String name = sv.getName() == null ? "" : sv.getName().toLowerCase();
@@ -337,10 +338,19 @@ public class ServiceRoomService {
             throw new RuntimeException("Kỳ hóa đơn [" + request.getBillingCycle() + "] của phòng này ĐÃ ĐƯỢC CHỐT SỐ! Vui lòng kiểm tra lại lịch sử hoặc đổi kỳ hóa đơn khác để tránh tạo bill trùng lặp.");
         }
 
+        Optional<Contract> activeContract = contractRepository.findByRoomIdAndStatus(roomId, Enum.ContractStatus.ACTIVE);
         if (request.getNewRoomPrice() != null && request.getNewRoomPrice().compareTo(room.getBasePrice()) != 0) {
             room.setBasePrice(request.getNewRoomPrice());
             roomRepository.save(room);
         }
+        // Tiền phòng tính theo GIÁ THUÊ TRONG HỢP ĐỒNG (trước đây lấy giá niêm yết của phòng: hợp đồng 2,5 triệu
+        // nhưng hóa đơn thu theo giá phòng). Chủ trọ nhập "Đổi giá phòng" => áp dụng cho hợp đồng đang ở từ kỳ này.
+        if (request.getNewRoomPrice() != null && activeContract.isPresent()) {
+            activeContract.get().setMonthlyRent(request.getNewRoomPrice());
+            contractRepository.save(activeContract.get());
+        }
+        BigDecimal tienPhong = activeContract.map(Contract::getMonthlyRent).orElse(null);
+        if (tienPhong == null) tienPhong = room.getBasePrice() != null ? room.getBasePrice() : BigDecimal.ZERO;
 
         List<RoomService> roomServices = roomServiceRepository.findByRoomId(roomId);
         BigDecimal electricPrice = updateAndGetPrice(roomServices, "Điện", request.getNewElecPrice());
@@ -365,7 +375,7 @@ public class ServiceRoomService {
         BigDecimal otherServicesTotal = BigDecimal.ZERO;
         // Chi tiết từng khoản của hóa đơn (lưu lại để báo cáo doanh thu theo dịch vụ chính xác)
         List<InvoiceDetail> chiTiet = new ArrayList<>();
-        chiTiet.add(dong("ROOM", "Tiền phòng " + room.getRoomNumber(), BigDecimal.ONE, room.getBasePrice(), "tháng"));
+        chiTiet.add(dong("ROOM", "Tiền phòng " + room.getRoomNumber(), BigDecimal.ONE, tienPhong, "tháng"));
         chiTiet.add(dong("ELECTRIC", "Điện " + request.getOldElectricity() + " → " + request.getNewElectricity(),
                 BigDecimal.valueOf(electricUsage), electricPrice, "kWh"));
         chiTiet.add(dong("WATER", "Nước " + request.getOldWater() + " → " + request.getNewWater(),
@@ -379,7 +389,7 @@ public class ServiceRoomService {
             }
         }
 
-        BigDecimal grandTotal = room.getBasePrice().add(electricTotal).add(waterTotal).add(otherServicesTotal);
+        BigDecimal grandTotal = tienPhong.add(electricTotal).add(waterTotal).add(otherServicesTotal);
 
         String imageUrl = null;
         if (meterImage != null && !meterImage.isEmpty()) {
@@ -416,7 +426,6 @@ public class ServiceRoomService {
         reading.setCreatedAt(LocalDateTime.now());
         utilityReadingRepository.save(reading);
 
-        Optional<Contract> activeContract = contractRepository.findByRoomIdAndStatus(roomId, Enum.ContractStatus.ACTIVE);
         if (activeContract.isPresent()) {
             Contract contract = activeContract.get();
 
@@ -426,8 +435,8 @@ public class ServiceRoomService {
             invoice.setContract(contract);
             invoice.setBillingCycle(request.getBillingCycle());
             invoice.setTotalAmount(grandTotal);
-            invoice.setRoomAmount(room.getBasePrice());
-            invoice.setServiceAmount(grandTotal.subtract(room.getBasePrice()));
+            invoice.setRoomAmount(tienPhong);
+            invoice.setServiceAmount(grandTotal.subtract(tienPhong));
             LocalDate dueDate = request.getDueDate() != null ? request.getDueDate() : LocalDate.now().plusDays(30);
             invoice.setDueDate(dueDate);
 
