@@ -226,22 +226,13 @@ public class LandlordManageService {
         Contract activeContract = contractRepository.findByRoomIdAndStatus(roomId, Enum.ContractStatus.ACTIVE)
                 .orElseThrow(() -> new RuntimeException("Phòng này hiện không có khách thuê (không có hợp đồng ACTIVE)!"));
 
-        // Kiểm tra xem hợp đồng này còn hóa đơn nào chưa thanh toán (UNPAID) không
-        boolean hasUnpaidInvoices = invoiceRepository.findByContractId(activeContract.getId()).stream()
-                .anyMatch(invoice -> invoice.getDeletedAt() == null && invoice.getStatus() != Enum.InvoiceStatus.PAID);
-
-        if (hasUnpaidInvoices) {
-            throw new RuntimeException("LỖI: Phòng này vẫn còn HÓA ĐƠN CHƯA THANH TOÁN! Yêu cầu khách hàng thanh toán toàn bộ công nợ trước khi trả phòng.");
-        }
-
-        activeContract.setStatus(Enum.ContractStatus.TERMINATED);
-        activeContract.setActualEndDate(LocalDate.now());
-        activeContract.setUpdatedAt(LocalDateTime.now());
-        contractRepository.save(activeContract);
-
-        room.setStatus(Enum.RoomStatus.AVAILABLE);
-        room.setUpdatedAt(LocalDateTime.now());
-        roomRepository.save(room);
+        // Trước đây chỉ đổi trạng thái hợp đồng + phòng: thẻ của người thuê cũ vẫn ACTIVE (vẫn mở được cổng), tủ bưu kiện
+        // không được trả, tài khoản không khóa. Nay đi qua luồng chấm dứt chuẩn (kiểm công nợ, thu hồi thẻ, trả tủ…).
+        var req = new com.example.QLPT.Funsion.landlady.Contract.ContractDTO.TerminateRequest();
+        req.setType("TENANT_REQUEST");
+        req.setReason("Trả phòng");
+        req.setAllowDebt(false);
+        contractService.terminate(activeContract.getId(), req);
 
         return "Đã thanh lý hợp đồng và trả phòng " + room.getRoomNumber() + " thành công!";
     }
