@@ -334,9 +334,12 @@ public class ContractService {
     public ContractDTO.TerminateResult terminate(Long id, ContractDTO.TerminateRequest req) {
         User me = soHuu.nguoiDangNhap();
         Contract c = ownedActive(id);
-        LocalDate end = req.getEndDate() != null ? req.getEndDate() : LocalDate.now();
+        // Hợp đồng ký trước, chưa tới ngày dọn vào (người thuê hủy): kết thúc đúng ngày bắt đầu. Trước đây mặc định
+        // "hôm nay" < ngày bắt đầu => báo lỗi, không có cách nào hủy hợp đồng chưa bắt đầu.
+        boolean chuaBatDau = c.getStartDate().isAfter(LocalDate.now());
+        LocalDate end = chuaBatDau ? c.getStartDate() : (req.getEndDate() != null ? req.getEndDate() : LocalDate.now());
         if (end.isBefore(c.getStartDate())) throw new IllegalArgumentException("Ngày trả phòng không được trước ngày bắt đầu hợp đồng");
-        if (end.isAfter(LocalDate.now().plusDays(60))) throw new IllegalArgumentException("Ngày trả phòng quá xa (tối đa 60 ngày tới)");
+        if (!chuaBatDau && end.isAfter(LocalDate.now().plusDays(60))) throw new IllegalArgumentException("Ngày trả phòng quá xa (tối đa 60 ngày tới)");
 
         List<Invoice> open = invoices.findOpenByContractIds(List.of(c.getId()));
         BigDecimal debt = sumDebt(open);
