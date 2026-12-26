@@ -30,7 +30,9 @@ public class KioskService {
     private final CardWalletService walletService;
     private final com.example.QLPT.TheThongMinh.TuBuuKien.ParcelLockerService lockerService;
 
-    private final AtomicLong tapSeq = new AtomicLong(0);
+    // Bắt đầu từ thời điểm khởi động (không phải 0) để mã lượt quẹt luôn tăng qua các lần khởi động lại server:
+    // trạm đang mở vẫn nhớ mã cũ, nếu đếm lại từ 1 thì các lượt quẹt mới bị coi là "đã xem".
+    private final AtomicLong tapSeq = new AtomicLong(System.currentTimeMillis());
     private volatile long latestTapId = 0;
     private volatile String latestTapUid = null;
     private volatile long latestTapAt = 0;

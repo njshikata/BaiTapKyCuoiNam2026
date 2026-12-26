@@ -59,6 +59,10 @@ class _CardQuetScreenState extends State<CardQuetScreen> {
       final res = await CardQuetAPI.poll(afterTapId: _lastTapId);
       if (!mounted) return;
 
+      // Server khởi động lại thì bộ đếm lượt quẹt bắt đầu lại từ đầu: hạ mốc theo server,
+      // nếu không trạm bỏ qua mọi lượt quẹt cho tới khi bộ đếm mới vượt mốc cũ.
+      if (!res.hasTap && res.tapId < _lastTapId) _lastTapId = res.tapId;
+
       if (res.hasTap && res.card != null) {
         _lastTapId = res.tapId;
         _pollTimer?.cancel();
