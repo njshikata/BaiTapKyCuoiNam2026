@@ -26,6 +26,8 @@ public class UserDTO {
         private String billingCycle;
         private LocalDate dueDate;
         private BigDecimal totalAmount;
+        /** Tiền phòng của kỳ (giá thuê hợp đồng lúc chốt số). */
+        private BigDecimal roomAmount;
         private String status; // UNPAID, PAID
         private String meterImageUrl; // Khách có thể xem ảnh bằng chứng
 

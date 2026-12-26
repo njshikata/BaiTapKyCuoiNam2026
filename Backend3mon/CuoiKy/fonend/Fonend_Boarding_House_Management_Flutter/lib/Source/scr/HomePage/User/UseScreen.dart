@@ -115,6 +115,13 @@ class _UserScreenState extends State<UserScreen> {
   }
 
   // ================= HÀM XEM ẢNH CÔNG TƠ =================
+  /// "2027-01-26" -> "26/01/2027" (ngày kiểu Việt Nam); giá trị lạ giữ nguyên.
+  static String _ngayVN(String? iso) {
+    final d = iso == null ? null : DateTime.tryParse(iso);
+    if (d == null) return iso ?? '---';
+    return '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+  }
+
   void _showMeterImageDialog(String imageUrl) async {
     String? token = await Security.getToken();
 
@@ -380,26 +387,30 @@ class _UserScreenState extends State<UserScreen> {
                         itemBuilder: (ctx, index) {
                           var inv = invoices[index];
                           bool isPaid = inv.status == 'PAID';
+                          // Chưa đến hạn: cam (chờ thanh toán); quá hạn mới đỏ. Trước đây mọi hóa đơn chưa trả đều đỏ + cảnh báo.
+                          final han = inv.dueDate == null ? null : DateTime.tryParse(inv.dueDate!);
+                          final quaHan = !isPaid && han != null && han.isBefore(DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day));
+                          final MaterialColor mau = isPaid ? Colors.green : (quaHan ? Colors.red : Colors.orange);
 
                           return Card(
                             margin: const EdgeInsets.only(bottom: 16),
                             elevation: 0,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(16),
-                              side: BorderSide(color: isPaid ? Colors.green.shade300 : Colors.red.shade300, width: 1.5),
+                              side: BorderSide(color: mau.shade300, width: 1.5),
                             ),
                             child: ExpansionTile(
-                              backgroundColor: isPaid ? Colors.green.shade50 : Colors.red.shade50,
-                              collapsedBackgroundColor: isPaid ? Colors.green.shade50 : Colors.red.shade50,
+                              backgroundColor: mau.shade50,
+                              collapsedBackgroundColor: mau.shade50,
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                               collapsedShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                               leading: CircleAvatar(
-                                backgroundColor: isPaid ? Colors.green : Colors.red,
-                                child: Icon(isPaid ? Icons.check : Icons.warning_amber, color: Colors.white),
+                                backgroundColor: mau,
+                                child: Icon(isPaid ? Icons.check : (quaHan ? Icons.warning_amber : Icons.schedule), color: Colors.white),
                               ),
                               title: Text("Kỳ ${inv.billingCycle}", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
                               subtitle: Text(
-                                "Hạn nộp: ${inv.dueDate ?? '---'}\nTổng tiền: ${formatCurrency.format(inv.totalAmount)}",
+                                "Hạn nộp: ${_ngayVN(inv.dueDate)}\nTổng tiền: ${formatCurrency.format(inv.totalAmount)}",
                                 style: TextStyle(color: Colors.grey.shade800, fontWeight: FontWeight.bold),
                               ),
                               children: [
@@ -413,6 +424,16 @@ class _UserScreenState extends State<UserScreen> {
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
+                                      if (inv.roomAmount != null) ...[
+                                        Row(
+                                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                          children: [
+                                            const Text("🏠 Tiền phòng:"),
+                                            Text(formatCurrency.format(inv.roomAmount), style: const TextStyle(fontWeight: FontWeight.bold)),
+                                          ],
+                                        ),
+                                        const Divider(),
+                                      ],
                                       const Text("CHỈ SỐ TIÊU THỤ", style: TextStyle(fontWeight: FontWeight.bold, color: Colors.grey)),
                                       const SizedBox(height: 8),
                                       Row(

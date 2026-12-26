@@ -49,6 +49,8 @@ class MyInvoiceResponse {
   String billingCycle;
   String? dueDate;
   double totalAmount;
+  /// Tiền phòng của kỳ (null nếu server cũ không gửi).
+  double? roomAmount;
   String status;
   String? meterImageUrl;
 
@@ -69,6 +71,7 @@ class MyInvoiceResponse {
     required this.billingCycle,
     this.dueDate,
     required this.totalAmount,
+    this.roomAmount,
     required this.status,
     this.meterImageUrl,
     required this.oldElectricity,
@@ -94,6 +97,7 @@ class MyInvoiceResponse {
       billingCycle: json['billingCycle']?.toString() ?? '',
       dueDate: json['dueDate']?.toString(),
       totalAmount: double.tryParse(json['totalAmount']?.toString() ?? '0') ?? 0.0,
+      roomAmount: double.tryParse(json['roomAmount']?.toString() ?? ''),
       status: json['status']?.toString() ?? 'UNPAID',
       meterImageUrl: json['meterImageUrl']?.toString(),
 
