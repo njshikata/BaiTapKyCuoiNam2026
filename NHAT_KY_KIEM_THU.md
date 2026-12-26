@@ -49,10 +49,11 @@ Mỗi lỗi sửa trong một commit riêng; cột "Commit" ghi mã commit.
 | 39 | Người thuê tự sửa hồ sơ ↔ thẻ | Người thuê tự sửa họ tên / SĐT / CCCD / ngày sinh / quê quán (các trường có trên chip) thì thẻ **không được đánh dấu "chờ ghi lại"** (chủ trọ sửa thì có) → chip giữ dữ liệu cũ mà không ai biết; họ tên không chuẩn hóa khoảng trắng, SĐT/CCCD rỗng lưu chuỗi rỗng | Hộp trắng so sánh `UpdateInforService` với `Manage_User_Service` | So trước/sau các trường có trên chip, đổi thì gọi `SmartCardService.syncTenant` và báo người thuê "thông tin trên thẻ sẽ cập nhật khi chủ trọ ghi lại"; chuẩn hóa họ tên, rỗng → null. Kiểm: đổi SĐT Bình → thẻ 2 chờ ghi; chỉ đổi nghề nghiệp / tên chỉ khác khoảng trắng → không đánh dấu. Đã trả SĐT Bình và ghi lại cả 3 thẻ xuống chip (hết chờ đồng bộ) | `fcddce6` |
 | 40 | Ảnh công tơ (`/uploads/meters`, không cần đăng nhập) | Tên file `room_<mã phòng>_<mili giây>.jpg` → biết mã phòng + ngày chốt số là dò được ảnh trong phòng người khác (đường dẫn `/uploads/**` công khai) | Hộp trắng `ServiceRoomService.recordUtility` + xem thư mục uploads | Tên file `cong-to-<UUID ngẫu nhiên>.jpg` (giữ nguyên dạng URL vì app Flutter/C# đang tự thay `http://localhost:8080`). Ảnh cũ giữ nguyên. Test tích hợp qua | `b4a12e9` |
 | 41 | Dữ liệu demo ↔ khu trọ thật | Nút "Xóa dữ liệu demo" xóa mọi khu có tên bắt đầu `[DEMO] ` (kèm hợp đồng, hóa đơn, thẻ, người thuê demo) nhưng chủ trọ vẫn tạo được khu thật tên "[DEMO] …" → lỡ bấm xóa demo là mất dữ liệu thật | Hộp trắng `DemoDataService.wipe` | Tên khu trọ nhập tay không được bắt đầu bằng `[DEMO]` (không phân biệt hoa thường, bỏ khoảng trắng đầu); tên có chữ DEMO ở giữa vẫn hợp lệ | `4c655dd` |
+| 42 | Đăng nhập – thông báo lỗi | Mã captcha quá dài trả "captchaId: độ dài phải từ 0 đến 64 ký tự" (lộ tên trường kỹ thuật) | Hộp đen gửi captchaId 100 ký tự | Thêm nhãn "Mã captcha" vào bảng nhãn của `ApiExceptionHandler` | (commit này) |
 
 ## Tổng kết (sáng 27/12/2026)
 
-- 41 lỗi đã sửa, mỗi lỗi một commit trên nhánh `kiem-thu-dem-27-12` (chưa đẩy lên GitHub).
+- 42 lỗi đã sửa, mỗi lỗi một commit trên nhánh `kiem-thu-dem-27-12` (chưa đẩy lên GitHub).
 - Test backend: 59 test, 0 lỗi, 1 bỏ qua (`CardSystemE2ETest` – xem dưới). Chạy lại toàn bộ script fuzz sau lần sửa cuối: không còn lỗi mới
   (các dòng "LỖI" còn lại chỉ là ca hợp lệ đã chạy ở lần trước nên nay trùng dữ liệu: phòng đã có người, kỳ đã chốt, tủ/dịch vụ đã tồn tại).
 - Đã kiểm trên tablet (app người thuê + kiosk): 4 tab người thuê, hóa đơn + ảnh công tơ, thanh toán, đổi PIN, cài đặt dùng thẻ khi mất server,
