@@ -41,6 +41,7 @@ public class LandlordReportService {
     private final UtilityReadingRepository readings;
     private final RoomServiceRepository roomServices;
     private final CardTransactionRepository cardTx;
+    private final PropertyRepository khuTro;
 
     private static final BigDecimal ZERO = BigDecimal.ZERO;
 
@@ -59,7 +60,15 @@ public class LandlordReportService {
     public Map<String, Object> report(String group, String from, String to, Long propertyId) {
         User me = soHuu.nguoiDangNhap();
         LocalDate today = LocalDate.now();
-        String g = group == null ? "MONTH" : group.toUpperCase(Locale.ROOT);
+        // Trước đây giá trị sai bị bỏ qua lặng lẽ: group=XYZ vẫn trả "group":"XYZ" (tính theo tháng), from=abc dùng mặc định,
+        // propertyId của người khác / không tồn tại vẫn trả báo cáo rỗng như thật.
+        String g = group == null || group.isBlank() ? "MONTH" : group.trim().toUpperCase(Locale.ROOT);
+        if (!Set.of("MONTH", "QUARTER", "YEAR").contains(g)) throw new IllegalArgumentException("Nhóm báo cáo phải là MONTH, QUARTER hoặc YEAR");
+        if (from != null && !from.isBlank() && parseCycle(from) == null) throw new IllegalArgumentException("Từ kỳ không hợp lệ (dạng yyyy-MM)");
+        if (to != null && !to.isBlank() && parseCycle(to) == null) throw new IllegalArgumentException("Đến kỳ không hợp lệ (dạng yyyy-MM)");
+        if (propertyId != null && khuTro.findByLandlordIdAndDeletedAtIsNull(me.getId()).stream().noneMatch(p -> p.getId().equals(propertyId))) {
+            throw new IllegalArgumentException("Không tìm thấy khu trọ của bạn");
+        }
         YearMonth den0 = parseYm(to, YearMonth.from(today));
         YearMonth tu0 = parseYm(from, den0.minusMonths(11));
         if (tu0.isAfter(den0)) { YearMonth t = tu0; tu0 = den0; den0 = t; }
@@ -530,8 +539,9 @@ public class LandlordReportService {
         try {
             String[] p = t.split("-");
             if (p.length != 2) return null;
-            if (p[0].length() == 4) return YearMonth.of(Integer.parseInt(p[0]), Integer.parseInt(p[1]));
-            return YearMonth.of(Integer.parseInt(p[1]), Integer.parseInt(p[0]));
+            YearMonth y = p[0].length() == 4 ? YearMonth.of(Integer.parseInt(p[0]), Integer.parseInt(p[1]))
+                    : YearMonth.of(Integer.parseInt(p[1]), Integer.parseInt(p[0]));
+            return y.getYear() < 2000 || y.getYear() > 2100 ? null : y;
         } catch (Exception e) {
             return null;
         }
