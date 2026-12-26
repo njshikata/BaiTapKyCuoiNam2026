@@ -135,8 +135,8 @@ public class KioskService {
     @Transactional(readOnly = true)
     public CardGatewayDTO.WalletOtpResponse requestWalletOtp(KioskDTO.WalletOtpRequest req) {
         if (req == null) throw new IllegalArgumentException("Thiếu dữ liệu yêu cầu");
+        String type = chiThanhToan(req.getType());
         SmartCard card = requireCard(req.getCardUid());
-        String type = (req.getType() == null || req.getType().isBlank()) ? "DEBIT" : req.getType();
         String source = (req.getDeviceId() == null || req.getDeviceId().isBlank())
                 ? "Trạm dịch vụ Kiosk"
                 : "Trạm Kiosk (" + req.getDeviceId().trim() + ")";
@@ -146,13 +146,24 @@ public class KioskService {
     /** Bước 2D: Xác nhận OTP + PIN -> thực thi giao dịch trên chip & đối soát biên lai MAC. */
     public CardGatewayDTO.WalletReceiptResponse executeWallet(KioskDTO.WalletExecuteRequest req) {
         if (req == null) throw new IllegalArgumentException("Thiếu dữ liệu yêu cầu");
+        String type = chiThanhToan(req.getType());
         SmartCard card = requireCard(req.getCardUid());
-        String type = (req.getType() == null || req.getType().isBlank()) ? "DEBIT" : req.getType();
         String desc = (req.getDescription() == null || req.getDescription().isBlank())
                 ? "Giao dịch tại trạm Kiosk"
                 : req.getDescription();
         return walletService.executeViaBridge(
                 card, type, req.getAmount(), req.getRequestId(), req.getOtp(), req.getPin(), desc, "KIOSK-TERMINAL");
+    }
+
+    /**
+     * Trạm kiosk là endpoint công khai: chỉ cho THANH TOÁN. Nạp tiền (CREDIT) chỉ cần OTP gửi về chính điện thoại
+     * người thuê và không cần PIN, nên trước đây người thuê tự nạp tiền ảo vào thẻ mình (30.000đ mỗi lần) mà không ai thu tiền.
+     * Giống máy quét C#: nạp tiền chỉ làm ở bên chủ trọ.
+     */
+    private static String chiThanhToan(String type) {
+        String t = (type == null || type.isBlank()) ? "DEBIT" : type.trim().toUpperCase();
+        if ("CREDIT".equals(t)) throw new IllegalArgumentException("Nạp tiền vào thẻ chỉ làm ở bên chủ trọ, trạm kiosk không nạp");
+        return t;
     }
 
     private KioskDTO.ScanResponse buildScanInfo(String uid) {
