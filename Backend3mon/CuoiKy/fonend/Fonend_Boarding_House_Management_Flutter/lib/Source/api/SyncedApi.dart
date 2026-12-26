@@ -124,9 +124,12 @@ class SyncedApi {
         final key = _encKey;
         if (key == null) return null;
         final job = (row.body, key);
-        // Giải mã + parse ở isolate với bản lớn; bản nhỏ làm luôn (tạo isolate tốn hơn)
+        // Giải mã + parse ở isolate với bản lớn; bản nhỏ làm luôn (tạo isolate tốn hơn).
+        // Future.sync: trước đây Future.value(_decryptDecode(job)) ném lỗi "sai khóa" NGAY (trước khi gắn catchError)
+        // -> khóa đổi theo token nên sau mỗi lần đăng nhập lại, tab Cá nhân báo "Exception: Formatsai khóa" mãi
+        // (lỗi bị nhớ trong _diskDecoded, bấm Thử lại vẫn hỏng).
         return (row.body.length < JsonIsolate.isolateThresholdBytes
-                ? Future.value(_decryptDecode(job))
+                ? Future.sync(() => _decryptDecode(job))
                 : compute(_decryptDecode, job, debugLabel: 'decrypt $path'))
             .catchError((Object _) => null); // sai khóa / hỏng -> coi như chưa có cache
       });
