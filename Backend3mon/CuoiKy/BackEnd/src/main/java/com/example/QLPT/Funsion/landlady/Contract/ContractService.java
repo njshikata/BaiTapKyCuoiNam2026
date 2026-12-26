@@ -142,6 +142,14 @@ public class ContractService {
         if (start.isBefore(LocalDate.now().minusYears(1))) {
             throw new IllegalArgumentException("Ngày bắt đầu không hợp lệ (quá xa trong quá khứ)");
         }
+        if (start.isAfter(LocalDate.now().plusYears(1))) {
+            throw new IllegalArgumentException("Ngày bắt đầu không hợp lệ (quá xa trong tương lai, tối đa 1 năm tới)");
+        }
+        kiemThoiHan(start, req.getEndDate());
+        if (req.getMaxOccupants() != null && room.getMaxCapacity() != null && req.getMaxOccupants() > room.getMaxCapacity()) {
+            throw new IllegalArgumentException("Số người ở (" + req.getMaxOccupants() + ") vượt sức chứa phòng " + room.getRoomNumber()
+                    + " (" + room.getMaxCapacity() + " người)");
+        }
 
         Contract c = new Contract();
         c.setContractCode(newCode());
@@ -189,13 +197,20 @@ public class ContractService {
         String before = snapshot(c);
         if (req.getEndDate() != null) {
             if (!req.getEndDate().isAfter(c.getStartDate())) throw new IllegalArgumentException("Ngày kết thúc phải sau ngày bắt đầu!");
+            kiemThoiHan(c.getStartDate(), req.getEndDate());
             c.setEndDate(req.getEndDate());
             c.setExpiryRemindedAt(null);
         }
         if (req.getMonthlyRent() != null) c.setMonthlyRent(req.getMonthlyRent());
         if (req.getDepositAmount() != null) c.setDepositAmount(req.getDepositAmount());
         if (req.getPaymentDay() != null) c.setPaymentDayOverride(req.getPaymentDay());
-        if (req.getMaxOccupants() != null) c.setMaxOccupants(req.getMaxOccupants());
+        if (req.getMaxOccupants() != null) {
+            Integer cap = c.getRoom().getMaxCapacity();
+            if (cap != null && req.getMaxOccupants() > cap) {
+                throw new IllegalArgumentException("Số người ở vượt sức chứa phòng (" + cap + " người)");
+            }
+            c.setMaxOccupants(req.getMaxOccupants());
+        }
         if (req.getNoticeDays() != null) c.setNoticeDays(req.getNoticeDays());
         if (req.getTerms() != null && !req.getTerms().isBlank()) c.setTerms(req.getTerms().trim());
         if (req.getNote() != null) c.setNote(blankToNull(req.getNote()));
@@ -216,6 +231,7 @@ public class ContractService {
         if (!req.getNewEndDate().isAfter(base)) {
             throw new IllegalArgumentException("Ngày kết thúc mới phải sau ngày kết thúc hiện tại (" + base + ")");
         }
+        kiemThoiHan(c.getStartDate(), req.getNewEndDate());
         String before = snapshot(c);
         c.setEndDate(req.getNewEndDate());
         if (req.getNewMonthlyRent() != null) c.setMonthlyRent(req.getNewMonthlyRent());
@@ -701,5 +717,12 @@ public class ContractService {
 
     private static boolean contains(String s, String q) {
         return s != null && s.toLowerCase().contains(q);
+    }
+
+    /** Thời hạn hợp đồng tối đa 10 năm (chặn nhập nhầm năm 2126...). */
+    private static void kiemThoiHan(LocalDate start, LocalDate end) {
+        if (end != null && end.isAfter(start.plusYears(10))) {
+            throw new IllegalArgumentException("Thời hạn hợp đồng tối đa 10 năm");
+        }
     }
 }

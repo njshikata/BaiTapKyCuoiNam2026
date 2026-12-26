@@ -1,6 +1,7 @@
 package com.example.QLPT.Funsion.landlady.Contract;
 
 import jakarta.validation.constraints.*;
+import com.example.QLPT.Config.GioiHan;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -25,9 +26,9 @@ public class ContractDTO {
         private LocalDate startDate;
         /** null = hợp đồng không thời hạn. */
         private LocalDate endDate;
-        @PositiveOrZero(message = "Giá thuê không hợp lệ")
+        @Positive(message = "Giá thuê phải lớn hơn 0") @DecimalMax(GioiHan.TIEN_TOI_DA) @Digits(integer = GioiHan.TIEN_CHU_SO, fraction = 0, message = "phải là số đồng chẵn, tối đa 1 tỷ")
         private BigDecimal monthlyRent;
-        @PositiveOrZero(message = "Tiền cọc không hợp lệ")
+        @PositiveOrZero(message = "Tiền cọc không hợp lệ") @DecimalMax(GioiHan.TIEN_TOI_DA) @Digits(integer = GioiHan.TIEN_CHU_SO, fraction = 0, message = "phải là số đồng chẵn, tối đa 1 tỷ")
         private BigDecimal depositAmount;
         /** true = đã nhận cọc ngay lúc ký. */
         private Boolean depositPaid;
@@ -46,8 +47,8 @@ public class ContractDTO {
     @Data
     public static class UpdateRequest {
         private LocalDate endDate;
-        @PositiveOrZero private BigDecimal monthlyRent;
-        @PositiveOrZero private BigDecimal depositAmount;
+        @Positive @DecimalMax(GioiHan.TIEN_TOI_DA) @Digits(integer = GioiHan.TIEN_CHU_SO, fraction = 0, message = "phải là số đồng chẵn, tối đa 1 tỷ") private BigDecimal monthlyRent;
+        @PositiveOrZero @DecimalMax(GioiHan.TIEN_TOI_DA) @Digits(integer = GioiHan.TIEN_CHU_SO, fraction = 0, message = "phải là số đồng chẵn, tối đa 1 tỷ") private BigDecimal depositAmount;
         @Min(1) @Max(28) private Integer paymentDay;
         @Min(1) @Max(20) private Integer maxOccupants;
         @Min(0) @Max(180) private Integer noticeDays;
@@ -60,7 +61,7 @@ public class ContractDTO {
     public static class RenewRequest {
         @NotNull(message = "Chưa nhập ngày kết thúc mới")
         private LocalDate newEndDate;
-        @PositiveOrZero private BigDecimal newMonthlyRent;
+        @Positive @DecimalMax(GioiHan.TIEN_TOI_DA) @Digits(integer = GioiHan.TIEN_CHU_SO, fraction = 0, message = "phải là số đồng chẵn, tối đa 1 tỷ") private BigDecimal newMonthlyRent;
         @Size(max = 300) private String reason;
     }
 
@@ -68,7 +69,7 @@ public class ContractDTO {
     public static class DepositRequest {
         /** PAID / REFUNDED / FORFEITED / UNPAID */
         @NotBlank private String status;
-        @PositiveOrZero private BigDecimal amount;
+        @PositiveOrZero @DecimalMax(GioiHan.TIEN_TOI_DA) @Digits(integer = GioiHan.TIEN_CHU_SO, fraction = 0, message = "phải là số đồng chẵn, tối đa 1 tỷ") private BigDecimal amount;
         @Size(max = 300) private String note;
     }
 
@@ -84,7 +85,7 @@ public class ContractDTO {
         /** Ngày trả phòng thực tế (mặc định hôm nay, không được ở tương lai quá 60 ngày). */
         private LocalDate endDate;
         /** Khấu trừ từ tiền cọc (hư hỏng, nợ…). */
-        @PositiveOrZero private BigDecimal depositDeduction;
+        @PositiveOrZero @DecimalMax(GioiHan.TIEN_TOI_DA) @Digits(integer = GioiHan.TIEN_CHU_SO, fraction = 0, message = "phải là số đồng chẵn, tối đa 1 tỷ") private BigDecimal depositDeduction;
         /** true = vẫn chấm dứt dù còn hóa đơn chưa thanh toán (nợ được trừ vào cọc / ghi nhận). */
         private Boolean allowDebt;
         /** true (mặc định) = khóa tài khoản người thuê nếu không còn hợp đồng nào khác. */
