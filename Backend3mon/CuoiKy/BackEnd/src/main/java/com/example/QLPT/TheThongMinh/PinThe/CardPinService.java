@@ -111,6 +111,10 @@ public class CardPinService {
                 .orElseThrow(() -> new IllegalArgumentException("Thẻ chưa được đăng ký trong hệ thống"));
         if (c.getStatus() == Enum.CardStatus.REVOKED) throw new IllegalArgumentException("Thẻ đã bị thu hồi");
         kiemPinMoi(newPin);
+        // Sai ĐỊNH DẠNG (bỏ trống, gõ chữ…) báo ngay, không trừ lượt – trước đây cũng bị tính 1 lần sai, 3 lần là khóa.
+        if (initialPin == null || !initialPin.trim().matches("\\d{4,8}")) throw new IllegalArgumentException("PIN ban đầu gồm 4-8 chữ số");
+        if (identityNumber == null || !identityNumber.trim().matches("\\d{9}|\\d{12}")) throw new IllegalArgumentException("Số CCCD/CMND gồm 9 hoặc 12 chữ số");
+        if (dateOfBirth == null || dateOfBirth.isAfter(LocalDate.now())) throw new IllegalArgumentException("Ngày sinh không hợp lệ");
         int failures = c.getPinResetFailures() == null ? 0 : c.getPinResetFailures();
         if (failures >= MAX_SELF_RESET_FAILURES || c.getInitialPinHash() == null) {
             throw new IllegalArgumentException("Tự đặt lại PIN đã bị khóa – hãy nhờ chủ trọ đặt lại (mã xác nhận gửi về app)");
@@ -119,7 +123,7 @@ public class CardPinService {
         LocalDate realDob = profiles.findByUserId(c.getTenant().getId()).map(p -> p.getDateOfBirth()).orElse(null);
         String realId = c.getTenant().getIdentityNumber();
         // Kiểm ĐỦ cả 3 lớp rồi mới báo, không lộ lớp nào sai
-        boolean pinOk = initialPin != null && encoder.matches(initialPin, c.getInitialPinHash());
+        boolean pinOk = encoder.matches(initialPin.trim(), c.getInitialPinHash());
         boolean idOk = realId != null && identityNumber != null && constantEquals(realId.trim(), identityNumber.trim());
         boolean dobOk = realDob != null && realDob.equals(dateOfBirth);
         if (!(pinOk && idOk && dobOk)) {

@@ -21,6 +21,7 @@ namespace MayQuetThe.Forms
             if (PinMoi.Length < 4) { lblLoi.Text = "PIN mới phải gồm 4-8 chữ số"; return; }
             if (PinMoi != txtNhapLai.Text) { lblLoi.Text = "PIN mới nhập lại không khớp"; return; }
             if (PinMoi == PinCu) { lblLoi.Text = "PIN mới phải khác PIN cũ"; return; }
+            if (FormQuenPin.PinYeu(PinMoi)) { lblLoi.Text = "PIN quá dễ đoán (VD 1111, 123456) – chọn PIN khác"; return; }
             DialogResult = DialogResult.OK;
         }
     }

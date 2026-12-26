@@ -23,11 +23,28 @@ namespace MayQuetThe.Forms
                 t.KeyPress += (s, e) => { if (!char.IsDigit(e.KeyChar) && !char.IsControl(e.KeyChar)) e.Handled = true; };
         }
 
+        /// Giống server (DoorCodeService.maYeu): toàn 1 chữ số hoặc dãy liên tiếp tăng/giảm.
+        internal static bool PinYeu(string p)
+        {
+            bool giong = true, tang = true, giam = true;
+            for (int i = 1; i < p.Length; i++)
+            {
+                int d = p[i] - p[i - 1];
+                if (d != 0) giong = false;
+                if (d != 1 && d != -9) tang = false;
+                if (d != -1 && d != 9) giam = false;
+            }
+            return giong || tang || giam;
+        }
+
         private async void btnOk_Click(object sender, EventArgs e)
         {
             if (txtPinBanDau.Text.Length < 4) { lblLoi.Text = "Nhập PIN ban đầu (PIN nhận lúc cấp thẻ)"; return; }
-            if (txtCccd.Text.Trim().Length < 9) { lblLoi.Text = "Nhập số CCCD"; return; }
-            if (txtPinMoi.Text.Length < 4) { lblLoi.Text = "PIN mới phải gồm 4-8 chữ số"; return; }
+            string cccd = txtCccd.Text.Trim();
+            if (!System.Text.RegularExpressions.Regex.IsMatch(cccd, @"^(\d{9}|\d{12})$")) { lblLoi.Text = "Số CCCD/CMND gồm 9 hoặc 12 chữ số"; return; }
+            if (dtpNgaySinh.Value.Date > DateTime.Today) { lblLoi.Text = "Ngày sinh không hợp lệ"; return; }
+            if (!System.Text.RegularExpressions.Regex.IsMatch(txtPinMoi.Text, @"^\d{4,8}$")) { lblLoi.Text = "PIN mới phải gồm 4-8 chữ số"; return; }
+            if (PinYeu(txtPinMoi.Text)) { lblLoi.Text = "PIN quá dễ đoán (VD 1111, 123456) – chọn PIN khác"; return; }
             if (txtPinMoi.Text != txtNhapLai.Text) { lblLoi.Text = "PIN mới nhập lại không khớp"; return; }
 
             Enabled = false;
