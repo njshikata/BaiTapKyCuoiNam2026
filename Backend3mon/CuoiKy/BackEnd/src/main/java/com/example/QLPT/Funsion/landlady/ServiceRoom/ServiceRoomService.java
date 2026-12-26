@@ -410,7 +410,8 @@ public class ServiceRoomService {
                     dir.mkdirs();
                 }
 
-                String fileName = "room_" + roomId + "_" + System.currentTimeMillis() + ".jpg";
+                // /uploads không cần đăng nhập -> tên file phải không đoán được (trước đây room_<id>_<mili giây>.jpg dò được)
+                String fileName = "cong-to-" + java.util.UUID.randomUUID() + ".jpg";
                 java.io.File serverFile = new java.io.File(dir.getAbsolutePath() + java.io.File.separator + fileName);
 
                 meterImage.transferTo(serverFile);
