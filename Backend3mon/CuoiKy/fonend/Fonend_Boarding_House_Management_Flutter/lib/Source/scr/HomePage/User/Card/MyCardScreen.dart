@@ -146,7 +146,14 @@ class _MyCardScreenState extends State<MyCardScreen> with WidgetsBindingObserver
   Future<void> _changePin() async {
     final oldPin = await CardDialogs.askPin(context, title: 'PIN hiện tại');
     if (oldPin == null || !mounted) return;
-    final newPin = await CardDialogs.askPin(context, title: 'PIN mới (4 - 8 số)');
+    // Kiểm ngay ở bước nhập PIN mới (trước đây phải nhập đủ 3 lần rồi server mới báo PIN yếu / trùng PIN cũ)
+    final newPin = await CardDialogs.askPin(context,
+        title: 'PIN mới (4 - 8 số)',
+        validate: (p) => p == oldPin
+            ? 'PIN mới phải khác PIN cũ'
+            : CardDialogs.pinYeu(p)
+                ? 'PIN quá dễ đoán (VD 1111, 123456) – chọn PIN khác'
+                : null);
     if (newPin == null || !mounted) return;
     final again = await CardDialogs.askPin(context, title: 'Nhập lại PIN mới');
     if (again == null || !mounted) return;

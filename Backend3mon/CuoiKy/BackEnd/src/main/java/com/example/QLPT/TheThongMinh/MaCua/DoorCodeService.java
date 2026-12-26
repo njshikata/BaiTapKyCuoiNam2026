@@ -107,7 +107,7 @@ public class DoorCodeService {
     }
 
     /** Mã cửa dùng chung cho cả khu: chặn "0000", "1111", "1234", "9876"… (đoán được ngay). */
-    static boolean maYeu(String c) {
+    public static boolean maYeu(String c) {
         boolean giongNhau = c.chars().distinct().count() == 1;
         boolean tang = true, giam = true;
         for (int i = 1; i < c.length(); i++) {

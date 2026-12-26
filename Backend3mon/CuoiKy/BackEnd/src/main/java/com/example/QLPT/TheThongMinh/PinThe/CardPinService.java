@@ -84,10 +84,18 @@ public class CardPinService {
      */
     public String assignRandomPin(SmartCard card) {
         String pin = CardCrypto.randomPin();
+        while (com.example.QLPT.TheThongMinh.MaCua.DoorCodeService.maYeu(pin)) pin = CardCrypto.randomPin();
         writePin(card.getCardUid(), pin);
         card.setInitialPinHash(encoder.encode(pin));
         card.setPinResetFailures(0);
         return pin;
+    }
+
+    /** PIN mới do người thuê tự chọn: 4-8 chữ số, không quá dễ đoán (111111, 123456, 987654…). */
+    public static void kiemPinMoi(String newPin) {
+        if (newPin == null || !newPin.matches("\\d{4,8}")) throw new IllegalArgumentException("PIN mới phải gồm 4-8 chữ số");
+        if (com.example.QLPT.TheThongMinh.MaCua.DoorCodeService.maYeu(newPin))
+            throw new IllegalArgumentException("PIN quá dễ đoán (toàn 1 chữ số hoặc dãy liên tiếp như 123456) – chọn PIN khác");
     }
 
     private void writePin(String uid, String pin) {
@@ -102,7 +110,7 @@ public class CardPinService {
         SmartCard c = cards.findByCardUid(cardUid == null ? "" : cardUid.trim().toUpperCase())
                 .orElseThrow(() -> new IllegalArgumentException("Thẻ chưa được đăng ký trong hệ thống"));
         if (c.getStatus() == Enum.CardStatus.REVOKED) throw new IllegalArgumentException("Thẻ đã bị thu hồi");
-        if (newPin == null || !newPin.matches("\\d{4,8}")) throw new IllegalArgumentException("PIN mới phải gồm 4-8 chữ số");
+        kiemPinMoi(newPin);
         int failures = c.getPinResetFailures() == null ? 0 : c.getPinResetFailures();
         if (failures >= MAX_SELF_RESET_FAILURES || c.getInitialPinHash() == null) {
             throw new IllegalArgumentException("Tự đặt lại PIN đã bị khóa – hãy nhờ chủ trọ đặt lại (mã xác nhận gửi về app)");

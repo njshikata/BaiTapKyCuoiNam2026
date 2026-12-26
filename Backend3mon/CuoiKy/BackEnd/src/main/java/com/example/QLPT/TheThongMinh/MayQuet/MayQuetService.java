@@ -466,7 +466,7 @@ public class MayQuetService {
     /** Đổi PIN: chip tự kiểm PIN cũ (sai cũng bị trừ lượt), PIN mới 4-8 chữ số. */
     public JsonNode changePin(MayQuetDTO.ChangePinRequest req) {
         if (req == null || req.getOldPin() == null || req.getNewPin() == null) throw new IllegalArgumentException("Thiếu PIN");
-        if (!req.getNewPin().matches("\\d{4,8}")) throw new IllegalArgumentException("PIN mới phải gồm 4-8 chữ số");
+        com.example.QLPT.TheThongMinh.PinThe.CardPinService.kiemPinMoi(req.getNewPin()); // trước đây nhận cả 111111, 123456
         if (req.getNewPin().equals(req.getOldPin())) throw new IllegalArgumentException("PIN mới phải khác PIN cũ");
         SmartCard c = require(req.getCardUid());
         String deny = gateway.denyReason(c);
