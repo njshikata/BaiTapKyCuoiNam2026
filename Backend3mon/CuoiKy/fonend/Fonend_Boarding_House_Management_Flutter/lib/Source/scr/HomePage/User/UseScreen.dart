@@ -657,7 +657,11 @@ class _UserScreenState extends State<UserScreen> {
   @override
   Widget build(BuildContext context) {
     final wide = Responsive.isDesktop(context);
-    final body = Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1000), child: _tabBody()));
+    // Căn trên + cao hết màn hình: trước đây Center cho ràng buộc lỏng nên tab Phòng (SingleChildScrollView) co theo nội dung
+    // và trôi giữa màn hình (khoảng trống lớn phía trên trên tablet), kéo-để-làm-mới chỉ ăn ở vùng nội dung.
+    final body = Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1000, minHeight: double.infinity), child: _tabBody()));
     const dest = [
       (Icons.home_outlined, Icons.home, "Phòng"),
       (Icons.description_outlined, Icons.description, "Hợp đồng"),
