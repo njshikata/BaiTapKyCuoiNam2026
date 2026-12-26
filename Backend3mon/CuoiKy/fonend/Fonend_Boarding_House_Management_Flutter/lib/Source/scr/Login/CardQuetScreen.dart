@@ -189,13 +189,29 @@ class _CardQuetScreenState extends State<CardQuetScreen> {
   }
 
   /// Thanh toán dịch vụ bằng ví trên thẻ (OTP + PIN + MAC).
+  static const int _gioiHanGiaoDich = 30000; // = CardOtpService.MAX_AMOUNT phía server
+
   Future<void> _onOpenPaymentDialog() async {
     final amountCtrl = TextEditingController(text: '5000');
     final descCtrl = TextEditingController(text: 'Thanh toán giặt sấy');
+    String? loi;
+
+    // Kiểm tra ngay trong hộp thoại (trước đây đóng hộp thoại rồi mới báo lỗi; không chặn vượt số dư / quá 30.000đ
+    // nên vẫn gửi OTP về điện thoại người thuê cho một giao dịch chắc chắn thất bại).
+    String? kiemTra() {
+      final t = amountCtrl.text.trim();
+      final v = int.tryParse(t);
+      if (t.isEmpty) return 'Nhập số tiền';
+      if (v == null || v <= 0) return 'Số tiền phải là số nguyên dương';
+      if (v > _gioiHanGiaoDich) return 'Tối đa ${_moneyFmt.format(_gioiHanGiaoDich)} mỗi giao dịch';
+      if (v > _balance) return 'Số dư không đủ (còn ${_moneyFmt.format(_balance)})';
+      if (descCtrl.text.trim().isEmpty) return 'Nhập nội dung dịch vụ';
+      return null;
+    }
 
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setD) => AlertDialog(
         title: const Text('Thanh Toán Dịch Vụ Bằng Thẻ'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -206,9 +222,13 @@ class _CardQuetScreenState extends State<CardQuetScreen> {
             TextField(
               controller: amountCtrl,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
+              onChanged: (_) => setD(() => loi = null),
+              decoration: InputDecoration(
                 labelText: 'Số tiền cần thanh toán',
-                border: OutlineInputBorder(),
+                suffixText: 'đ',
+                errorText: loi,
+                border: const OutlineInputBorder(),
               ),
             ),
             const SizedBox(height: 10),
@@ -217,13 +237,14 @@ class _CardQuetScreenState extends State<CardQuetScreen> {
               children: [2000, 5000, 10000, 20000].map((v) {
                 return ActionChip(
                   label: Text(_moneyFmt.format(v)),
-                  onPressed: () => amountCtrl.text = v.toString(),
+                  onPressed: () => setD(() { amountCtrl.text = v.toString(); loi = null; }),
                 );
               }).toList(),
             ),
             const SizedBox(height: 10),
             TextField(
               controller: descCtrl,
+              maxLength: 100,
               decoration: const InputDecoration(
                 labelText: 'Nội dung dịch vụ',
                 border: OutlineInputBorder(),
@@ -234,19 +255,19 @@ class _CardQuetScreenState extends State<CardQuetScreen> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Hủy')),
           ElevatedButton(
-            onPressed: () => Navigator.pop(ctx, true),
+            onPressed: () {
+              final e = kiemTra();
+              if (e != null) { setD(() => loi = e); return; }
+              Navigator.pop(ctx, true);
+            },
             child: const Text('Gửi mã OTP'),
           ),
         ],
-      ),
+      )),
     );
 
     if (confirmed != true || !mounted) return;
-    final amount = int.tryParse(amountCtrl.text.trim()) ?? 0;
-    if (amount <= 0) {
-      _toast('Số tiền không hợp lệ', error: true);
-      return;
-    }
+    final amount = int.parse(amountCtrl.text.trim());
 
     setState(() => _loading = true);
     WalletOtpTicket ticket;
@@ -262,10 +283,11 @@ class _CardQuetScreenState extends State<CardQuetScreen> {
     if (mounted) setState(() => _loading = false);
 
     final otpCtrl = TextEditingController();
-    final payOk = await showDialog<bool>(
+    String? loiOtp;
+    final payOk = !ticket.otpRequired ? true : await showDialog<bool>(
       context: context,
       barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setD) => AlertDialog(
         title: const Text('Nhập Mã Xác Nhận OTP'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
@@ -277,12 +299,15 @@ class _CardQuetScreenState extends State<CardQuetScreen> {
               controller: otpCtrl,
               keyboardType: TextInputType.number,
               maxLength: 6,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              onChanged: (_) => setD(() => loiOtp = null),
               textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, letterSpacing: 6),
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 hintText: '000000',
                 counterText: '',
-                border: OutlineInputBorder(),
+                errorText: loiOtp,
+                border: const OutlineInputBorder(),
               ),
             ),
           ],
@@ -290,11 +315,17 @@ class _CardQuetScreenState extends State<CardQuetScreen> {
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Hủy')),
           ElevatedButton(
-            onPressed: () => Navigator.pop(ctx, true),
+            onPressed: () {
+              if (!RegExp(r'^\d{6}$').hasMatch(otpCtrl.text.trim())) {
+                setD(() => loiOtp = 'Mã xác nhận gồm 6 chữ số');
+                return;
+              }
+              Navigator.pop(ctx, true);
+            },
             child: const Text('Xác nhận thanh toán'),
           ),
         ],
-      ),
+      )),
     );
 
     if (payOk != true || !mounted) return;

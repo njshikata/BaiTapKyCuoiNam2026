@@ -205,9 +205,12 @@ class WalletOtpTicket {
   final int expiresInSeconds;
   final String? holderName, roomNumber, message;
   final bool pushSent;
+  /// false khi người thuê đã tắt OTP thanh toán: không cần nhập mã, chỉ cần PIN.
+  final bool otpRequired;
 
   const WalletOtpTicket({required this.requestId, required this.type, required this.amount,
-      this.expiresInSeconds = 300, this.holderName, this.roomNumber, this.message, this.pushSent = false});
+      this.expiresInSeconds = 300, this.holderName, this.roomNumber, this.message, this.pushSent = false,
+      this.otpRequired = true});
 
   bool get isDebit => type == 'DEBIT';
 
@@ -220,6 +223,7 @@ class WalletOtpTicket {
         roomNumber: j['roomNumber']?.toString(),
         message: j['message']?.toString(),
         pushSent: j['pushSent'] == true,
+        otpRequired: j['otpRequired'] != false,
       );
 }
 
