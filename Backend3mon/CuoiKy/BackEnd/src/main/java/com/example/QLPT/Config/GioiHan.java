@@ -32,4 +32,14 @@ public final class GioiHan {
 
     /** Chỉ số công tơ tối đa (8 chữ số). */
     public static final int CHI_SO_TOI_DA = 99_999_999;
+
+    /** Tuổi người thuê (ngày sinh). */
+    public static final int TUOI_TOI_THIEU = 15;
+    public static final int TUOI_TOI_DA = 100;
+
+    /** Họ tên: chữ cái (có dấu) và khoảng trắng, phải có ít nhất 1 chữ. */
+    public static final String MAU_HO_TEN = "^(?=.*\\p{L})[\\p{L}\\s]+$";
+    /** SĐT Việt Nam 10 số bắt đầu bằng 0; CCCD 12 số hoặc CMND 9 số. Cho phép rỗng ở form sửa (= không có). */
+    public static final String MAU_SDT_HOAC_RONG = "^(0\\d{9})?$";
+    public static final String MAU_CCCD_HOAC_RONG = "^(\\d{9}|\\d{12})?$";
 }

@@ -11,7 +11,11 @@ public class ApiExceptionHandler {
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<String> validation(MethodArgumentNotValidException error) {
         return ResponseEntity.badRequest().body(error.getBindingResult().getFieldErrors().stream()
-                .map(field -> nhan(field.getField()) + ": " + field.getDefaultMessage())
+                .map(field -> {
+                    String nhan = nhan(field.getField()), loi = String.valueOf(field.getDefaultMessage());
+                    // Thông báo đã nêu tên trường ("Họ tên chỉ được chứa…") thì không lặp nhãn
+                    return loi.toLowerCase().startsWith(nhan.toLowerCase()) ? loi : nhan + ": " + loi;
+                })
                 .distinct().collect(Collectors.joining("; ")));
     }
     /** Body thiếu / JSON hỏng / sai kiểu (chữ vào ô số): trước đây trả nguyên thông báo nội bộ của Spring (lộ tên hàm). */

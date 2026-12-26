@@ -100,7 +100,7 @@ public class Manage_User_Service {
     @Transactional
     public Manage_User_DTO createUser(Manage_User_DTO dto) {
         if (dto.getEmail() == null || dto.getEmail().isBlank()) {
-            throw new IllegalArgumentException("Email is required");
+            throw new IllegalArgumentException("Email không được để trống");
         }
         if (userRepository.findByEmail(dto.getEmail()).isPresent()) {
             throw new RuntimeException("Email này đã tồn tại trong hệ thống!");
@@ -128,9 +128,9 @@ public class Manage_User_Service {
     public Manage_User_DTO updateUser(Long id, Manage_User_DTO dto) {
         User existingUser = khachCuaToi(id);
 
-        existingUser.setFullName(dto.getFullName());
-        existingUser.setPhoneNumber(dto.getPhoneNumber());
-        existingUser.setIdentityNumber(dto.getIdentityCard());
+        existingUser.setFullName(dto.getFullName().trim().replaceAll("\\s+", " "));
+        existingUser.setPhoneNumber(rongThanhNull(dto.getPhoneNumber()));
+        existingUser.setIdentityNumber(rongThanhNull(dto.getIdentityCard()));
         existingUser.setUpdatedAt(LocalDateTime.now());
         // Chủ trọ đặt lại mật khẩu cho người thuê (bỏ trống = giữ nguyên); BCrypt
         boolean doiMatKhau = dto.getPassword() != null && !dto.getPassword().isBlank();
@@ -156,6 +156,10 @@ public class Manage_User_Service {
     }
 
     /** Ngày sinh vào TenantProfile, ảnh chân dung vào storage/users/{id}/portrait.jpg (nguồn ghi lên thẻ). */
+    private static String rongThanhNull(String v) {
+        return v == null || v.isBlank() ? null : v.trim();
+    }
+
     private void saveCardProfile(User user, java.time.LocalDate dob, String hometown, java.awt.image.BufferedImage portrait) {
         boolean coQue = hometown != null && !hometown.isBlank();
         if (dob != null || coQue) {
