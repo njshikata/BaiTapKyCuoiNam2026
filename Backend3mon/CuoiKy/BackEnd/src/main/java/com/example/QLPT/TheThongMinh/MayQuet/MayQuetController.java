@@ -111,7 +111,12 @@ public class MayQuetController {
     @SuppressWarnings("unchecked")
     @PostMapping("/offline/sync")
     public ResponseEntity<?> offlineSync(@RequestBody Map<String, Object> body, Authentication auth) {
-        return run(() -> service.syncOffline((java.util.List<Map<String, Object>>) body.get("items"), terminal(auth)));
+        // Trước đây ép kiểu thẳng: "items":"x" -> trả nguyên thông báo ClassCastException của Java cho máy quẹt
+        Object ds = body == null ? null : body.get("items");
+        if (ds != null && (!(ds instanceof java.util.List<?> l) || l.stream().anyMatch(x -> !(x instanceof Map)))) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Dữ liệu đồng bộ không hợp lệ: items phải là danh sách bản ghi"));
+        }
+        return run(() -> service.syncOffline((java.util.List<Map<String, Object>>) ds, terminal(auth)));
     }
 
     @PostMapping("/pin/change")
