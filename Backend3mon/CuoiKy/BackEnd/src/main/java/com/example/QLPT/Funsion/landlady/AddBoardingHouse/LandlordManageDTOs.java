@@ -1,6 +1,7 @@
 package com.example.QLPT.Funsion.landlady.AddBoardingHouse;
 
 import jakarta.validation.constraints.*;
+import com.example.QLPT.Config.GioiHan;
 import lombok.Data;
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -14,11 +15,13 @@ public class LandlordManageDTOs {
         private String name;
         @NotBlank @Size(max = 255)
         private String address;
+        @Size(max = GioiHan.MO_TA_DO_DAI)
         private String description;
+        @Size(max = GioiHan.MO_TA_DO_DAI)
         private String rules;
-        @Min(1) @Max(31)
+        @NotNull @Min(1) @Max(31)
         private Integer billingDay;
-        @Min(1) @Max(31)
+        @NotNull @Min(1) @Max(31)
         private Integer paymentDeadlineDay;
     }
 
@@ -27,14 +30,15 @@ public class LandlordManageDTOs {
     public static class CreateRoomDTO {
         @NotNull @Positive
         private Long propertyId; // Bắt buộc phải biết thêm vào khu trọ nào
-        @NotBlank @Size(max = 255)
+        @NotBlank @Size(max = GioiHan.SO_PHONG_DO_DAI)
         private String roomNumber;
-        @Positive
+        @Positive @DecimalMax(GioiHan.DIEN_TICH_TOI_DA) @Digits(integer = 4, fraction = 2)
         private BigDecimal area;
-        @Positive
+        @Positive @Max(GioiHan.SO_NGUOI_TOI_DA)
         private Integer maxCapacity;
-        @NotNull @PositiveOrZero
+        @NotNull @Positive @DecimalMax(GioiHan.TIEN_TOI_DA) @Digits(integer = GioiHan.TIEN_CHU_SO, fraction = 0, message = "phải là số đồng chẵn, tối đa 1 tỷ")
         private BigDecimal basePrice;
+        @Size(max = GioiHan.TIEN_NGHI_DO_DAI)
         private String amenities; // VD: "Điều hòa, Nóng lạnh"
     }
 
@@ -47,7 +51,7 @@ public class LandlordManageDTOs {
         private String tenantEmail;   // Email của người thuê (Họ phải đăng ký tài khoản trước)
         private LocalDate startDate;  // Ngày bắt đầu thuê
         private LocalDate endDate;    // Ngày hết hạn hợp đồng
-        @PositiveOrZero
+        @PositiveOrZero @DecimalMax(GioiHan.TIEN_TOI_DA) @Digits(integer = GioiHan.TIEN_CHU_SO, fraction = 0, message = "phải là số đồng chẵn, tối đa 1 tỷ")
         private BigDecimal deposit;   // Tiền cọc
     }
     // 4. DTO Thêm Nhiều Phòng Cùng Lúc (Theo tầng)
@@ -55,30 +59,32 @@ public class LandlordManageDTOs {
     public static class CreateMultipleRoomsDTO {
         @NotNull @Positive
         private Long propertyId;
-        @NotNull @Min(1) @Max(100)
+        @NotNull @Min(1) @Max(GioiHan.SO_TANG_TOI_DA)
         private Integer numberOfFloors; // Số lượng tầng (VD: 2)
-        @NotNull @Min(1) @Max(99)
+        @NotNull @Min(1) @Max(GioiHan.PHONG_MOI_TANG_TOI_DA)
         private Integer roomsPerFloor;  // Số phòng mỗi tầng (VD: 5)
 
         // Các thông tin chung áp dụng cho tất cả các phòng này
-        @Positive
+        @Positive @DecimalMax(GioiHan.DIEN_TICH_TOI_DA) @Digits(integer = 4, fraction = 2)
         private BigDecimal area;
-        @Positive
+        @Positive @Max(GioiHan.SO_NGUOI_TOI_DA)
         private Integer maxCapacity;
-        @NotNull @PositiveOrZero
+        @NotNull @Positive @DecimalMax(GioiHan.TIEN_TOI_DA) @Digits(integer = GioiHan.TIEN_CHU_SO, fraction = 0, message = "phải là số đồng chẵn, tối đa 1 tỷ")
         private BigDecimal basePrice;
+        @Size(max = GioiHan.TIEN_NGHI_DO_DAI)
         private String amenities;
     }
     @Data
     public static class UpdateRoomDTO {
-        @Size(max = 255)
+        @Size(max = GioiHan.SO_PHONG_DO_DAI)
         private String roomNumber;
-        @Positive
+        @Positive @DecimalMax(GioiHan.DIEN_TICH_TOI_DA) @Digits(integer = 4, fraction = 2)
         private BigDecimal area;
-        @Positive
+        @Positive @Max(GioiHan.SO_NGUOI_TOI_DA)
         private Integer maxCapacity;
-        @PositiveOrZero
+        @Positive @DecimalMax(GioiHan.TIEN_TOI_DA) @Digits(integer = GioiHan.TIEN_CHU_SO, fraction = 0, message = "phải là số đồng chẵn, tối đa 1 tỷ")
         private BigDecimal basePrice;
+        @Size(max = GioiHan.TIEN_NGHI_DO_DAI)
         private String amenities;
         private String status; // Cho phép chủ trọ tự chỉnh trạng thái (AVAILABLE, RENTED, MAINTENANCE)
     }

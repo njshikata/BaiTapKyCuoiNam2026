@@ -62,6 +62,7 @@ public class LandlordManageService {
     // =====================================
     public String createRoom(LandlordManageDTOs.CreateRoomDTO dto) {
         User landlord = getCurrentLandlord();
+        dto.setRoomNumber(dto.getRoomNumber().trim()); // "101 " và "101" là cùng 1 phòng
 
         Property property = propertyRepository.findById(dto.getPropertyId())
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy khu trọ!"));
@@ -188,6 +189,10 @@ public class LandlordManageService {
             throw new RuntimeException("Bạn không có quyền sửa thông tin phòng này!");
         }
 
+        if (dto.getRoomNumber() != null) {
+            dto.setRoomNumber(dto.getRoomNumber().trim());
+            if (dto.getRoomNumber().isEmpty()) throw new IllegalArgumentException("Số phòng không được để trống");
+        }
         if (dto.getRoomNumber() != null && !dto.getRoomNumber().equals(room.getRoomNumber())) {
             if (roomRepository.existsByPropertyIdAndRoomNumber(room.getProperty().getId(), dto.getRoomNumber())) {
                 throw new RuntimeException("Lỗi: Tên phòng [" + dto.getRoomNumber() + "] đã tồn tại!");
