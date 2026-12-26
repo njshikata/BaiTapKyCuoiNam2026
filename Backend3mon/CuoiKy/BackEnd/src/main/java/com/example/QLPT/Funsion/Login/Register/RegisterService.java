@@ -31,6 +31,7 @@ public class RegisterService {
         if (userRepository.findByEmail(registerDTO.getEmail()).isPresent()) {
             throw new RuntimeException("Email này đã được đăng ký trong hệ thống!");
         }
+        com.example.QLPT.Config.TrungLap.kiemSdtCccd(userRepository, null, registerDTO.getPhoneNumber(), registerDTO.getIdentityNumber());
 
         // 2. Chuyển đổi dữ liệu từ DTO sang Entity User
         User newUser = new User();

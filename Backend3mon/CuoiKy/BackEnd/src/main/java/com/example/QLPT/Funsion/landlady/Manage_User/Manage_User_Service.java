@@ -106,6 +106,7 @@ public class Manage_User_Service {
             throw new RuntimeException("Email này đã tồn tại trong hệ thống!");
         }
 
+        com.example.QLPT.Config.TrungLap.kiemSdtCccd(userRepository, null, dto.getPhoneNumber(), dto.getIdentityCard());
         User user = mapToEntity(dto);
         // Mã hóa mật khẩu mặc định 123456
         user.setPassword(passwordEncoder.encode(dto.getPassword() != null && !dto.getPassword().isBlank() ? dto.getPassword() : "123456"));
@@ -127,6 +128,7 @@ public class Manage_User_Service {
     @Transactional
     public Manage_User_DTO updateUser(Long id, Manage_User_DTO dto) {
         User existingUser = khachCuaToi(id);
+        com.example.QLPT.Config.TrungLap.kiemSdtCccd(userRepository, existingUser.getId(), dto.getPhoneNumber(), dto.getIdentityCard());
 
         existingUser.setFullName(dto.getFullName().trim().replaceAll("\\s+", " "));
         existingUser.setPhoneNumber(rongThanhNull(dto.getPhoneNumber()));

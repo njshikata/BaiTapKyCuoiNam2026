@@ -29,6 +29,7 @@ public class UpdateInforService {
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy người dùng đang đăng nhập!"));
 
+        com.example.QLPT.Config.TrungLap.kiemSdtCccd(userRepository, user.getId(), dto.getPhoneNumber(), dto.getIdentityNumber());
         // 3. Cập nhật thông tin bảng User (Kiểm tra null để không làm mất data cũ nếu gửi thiếu)
         if (dto.getFullName() != null) user.setFullName(dto.getFullName());
         if (dto.getPhoneNumber() != null) user.setPhoneNumber(dto.getPhoneNumber());
