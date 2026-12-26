@@ -73,6 +73,10 @@ public class PayService {
 
         log.info("Nhận Webhook từ SePay: Tiền vào = {}, Nội dung = {}", request.getAmountIn(), request.getTransactionContent());
 
+        if (request.getTransferType() != null && !"in".equalsIgnoreCase(request.getTransferType())) {
+            log.info("Bỏ qua webhook SePay: giao dịch tiền ra ({})", request.getTransferType());
+            return;
+        }
         if (request.getAmountIn() == null || request.getAmountIn().compareTo(BigDecimal.ZERO) <= 0) {
             System.out.println("-> LỖI 1: Số tiền không hợp lệ (null hoặc <= 0). Hủy bỏ.");
             System.out.println("===================================================");

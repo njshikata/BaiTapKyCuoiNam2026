@@ -20,6 +20,8 @@ public class PayDTO {
         private String gateway;
         private String transactionDate;
         private String accountNumber;
+        /** "in" = tiền vào, "out" = tiền ra (SePay). Giao dịch tiền ra không được dùng để gạch nợ. */
+        private String transferType;
         private String subAccount;
 
         // ĐÃ SỬA CHỖ NÀY: Dùng @JsonAlias để bắt các trường hợp tên biến SePay trả về

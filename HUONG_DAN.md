@@ -37,6 +37,10 @@ Nếu Windows báo đường dẫn quá dài: `git config --global core.longpath
 
 Đây là cấu hình riêng từng máy, **đừng commit** các thay đổi này.
 
+4. (Chỉ khi dùng SePay để tự gạch nợ chuyển khoản) Trên SePay chọn xác thực webhook bằng
+   **API Key**, rồi đặt cùng khóa đó vào biến môi trường `SEPAY_WEBHOOK_KEY` trước khi chạy backend.
+   Không đặt thì backend từ chối mọi webhook (trả 401), chủ trọ vẫn xác nhận thu tiền thủ công được.
+
 ## 4. Chạy
 
 Bật PostgreSQL trước, sau đó chạy theo thứ tự (tính từ `Backend3mon/CuoiKy/`):
