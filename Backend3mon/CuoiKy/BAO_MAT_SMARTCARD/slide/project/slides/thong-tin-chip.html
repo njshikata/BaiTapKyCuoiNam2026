@@ -1,0 +1,17 @@
+<section id="thong-tin-chip">
+<p class="eyebrow">Bên trong chip</p>
+<h2>Thông tin người thuê trong chip: AES-128-CBC</h2>
+<table class="t24" style="margin-bottom:32px;">
+<tr><th style="width:250px;">Khía cạnh</th><th>Cách làm</th><th style="width:560px;">Lý do</th></tr>
+<tr><td><b>Khóa</b></td><td>Sinh ngẫu nhiên trên chip, mỗi thẻ 1 khóa, không lệnh nào xuất ra</td><td>Lộ thẻ này không lộ thẻ khác</td></tr>
+<tr><td><b>IV</b></td><td>Ngẫu nhiên mỗi lần ghi</td><td>Cùng nội dung ⇒ bản mã khác nhau</td></tr>
+<tr><td><b>Toàn vẹn</b></td><td>Lưu SHA-256 lúc ghi, đọc xong so lại; sai ⇒ lỗi 6581</td><td>Sửa trộm bộ nhớ bị phát hiện</td></tr>
+<tr><td><b>Ảnh</b></td><td>Đọc từng đoạn: IV khối i = bản mã khối i−1</td><td>Ảnh lớn hơn 1 APDU</td></tr>
+</table>
+<div class="cols">
+<div class="card"><h3>Ghi</h3><p>Chỉ trong phiên Admin, mở bằng lệnh có chữ ký server.</p></div>
+<div class="card amber"><h3>Đọc</h3><p>Cần PIN của người thuê.</p></div>
+<div class="card navy"><h3>Chủ trọ xem</h3><p>API chỉ trả họ tên + UID; Đọc chip + PIN mới hiện đủ.</p></div>
+</div>
+<aside>Dữ liệu trong chip gồm họ tên, ngày sinh, CCCD, SĐT, quê quán, phòng, tủ bưu kiện và ảnh. Khóa AES sinh trên chip và không bao giờ ra ngoài. Ghi cần chữ ký server, đọc cần PIN, nên chủ trọ chỉ thấy đầy đủ khi người thuê nhập PIN.</aside>
+</section>

@@ -1,0 +1,13 @@
+<section id="hoi-dap-1" class="dark">
+<p class="eyebrow">Phản biện · 1/2</p>
+<h2>Câu hỏi thường gặp và cách trả lời</h2>
+<table class="t24">
+<tr><th style="width:560px;">Câu hỏi</th><th>Trả lời ngắn</th></tr>
+<tr><td><b>Private key của thẻ ở đâu? Server có không?</b></td><td>Chỉ trong chip, sinh trên chip, không lệnh nào đọc ra. Server chỉ có public key: kiểm được, ký không được</td></tr>
+<tr><td><b>Clone thẻ được không?</b></td><td>Copy dữ liệu đã mã hóa cũng vô ích: không có private key để ký, không có khóa AES để đọc</td></tr>
+<tr><td><b>Bắt gói nạp tiền rồi gửi lại?</b></td><td>Chữ ký gắn nonce 16 byte do chip sinh, hủy sau 1 lần ⇒ bị từ chối</td></tr>
+<tr><td><b>Sửa số tiền trên đường truyền?</b></td><td>Số tiền nằm trong phần được ký ⇒ sai chữ ký. Chiều về có biên lai thẻ ký</td></tr>
+<tr><td><b>Sao lệnh chỉ ký mà không mã hóa?</b></td><td>Lệnh không bí mật, chỉ cần không bị giả hay sửa. Dữ liệu bí mật thì AES trong chip, đọc cần PIN</td></tr>
+</table>
+<aside>Năm câu hay gặp nhất. Trả lời ngắn trước, nếu cô hỏi tiếp thì quay lại slide tương ứng: hai cặp khóa, lệnh có ký, chống tấn công.</aside>
+</section>

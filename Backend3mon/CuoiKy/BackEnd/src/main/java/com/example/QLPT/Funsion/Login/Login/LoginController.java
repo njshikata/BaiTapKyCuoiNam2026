@@ -1,0 +1,81 @@
+package com.example.QLPT.Funsion.Login.Login;
+
+import com.example.QLPT.Config.Audit.AuditService;
+import com.example.QLPT.Repository.UserRepository;
+import com.example.QLPT.security_ATBM.Captcha.CaptchaService;
+import com.example.QLPT.security_ATBM.Captcha.LoginAttemptService;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.DisabledException;
+import org.springframework.security.authentication.LockedException;
+import org.springframework.web.bind.annotation.*;
+
+import java.security.Principal;
+
+@RestController
+@RequestMapping("/api/auth") // Prefix API
+public class LoginController {
+
+    @Autowired
+    private LoginService loginService;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private CaptchaService captchaService;
+
+    @Autowired
+    private LoginAttemptService loginAttempts;
+
+    @Autowired
+    private AuditService audit;
+
+    /**
+     * Thứ tự kiểm: (1) captcha số (dùng 1 lần) → (2) email có đang bị tạm khóa do sai nhiều lần không
+     * → (3) mật khẩu + trạng thái tài khoản (BLOCKED = hợp đồng đã chấm dứt / chủ trọ khóa).
+     * Thông báo sai chung "Sai email hoặc mật khẩu" để không lộ email nào có trong hệ thống.
+     */
+    @PostMapping("/login")
+    public ResponseEntity<?> login(@Valid @RequestBody LoginDTO loginDTO, HttpServletRequest http) {
+        if (!captchaService.verify(loginDTO.getCaptchaId(), loginDTO.getCaptchaCode())) {
+            return ResponseEntity.badRequest().body("Mã captcha không đúng hoặc đã hết hạn. Vui lòng nhập lại mã mới.");
+        }
+        long locked = loginAttempts.lockedSeconds(loginDTO.getEmail());
+        if (locked > 0) {
+            return ResponseEntity.status(429).body("Tài khoản tạm khóa đăng nhập do nhập sai nhiều lần. Thử lại sau "
+                    + ((locked + 59) / 60) + " phút.");
+        }
+        try {
+            LoginResponse response = loginService.authenticateUser(loginDTO);
+            loginAttempts.success(loginDTO.getEmail());
+            audit.log(response.getEmail(), "LOGIN_SUCCESS", "users", null, null, http);
+            return ResponseEntity.ok(response);
+        } catch (LockedException | DisabledException e) {
+            audit.log(null, "LOGIN_BLOCKED", "users", null, null, http);
+            return ResponseEntity.status(403).body("Tài khoản đã bị khóa (hợp đồng đã chấm dứt hoặc chủ trọ tạm khóa). Vui lòng liên hệ chủ trọ.");
+        } catch (Exception e) {
+            int left = loginAttempts.fail(loginDTO.getEmail());
+            audit.log(null, "LOGIN_FAILED", "users", null, null, http);
+            if (left <= 0) {
+                return ResponseEntity.status(429).body("Sai mật khẩu quá " + LoginAttemptService.MAX_FAILURES
+                        + " lần. Tài khoản tạm khóa đăng nhập 15 phút.");
+            }
+            return ResponseEntity.badRequest().body("Sai email hoặc mật khẩu! Còn " + left + " lần thử.");
+        }
+    }
+
+    // THÊM MỚI: API xóa FCM Token khi người dùng ấn Đăng Xuất trên App
+    @PostMapping("/logout-fcm")
+    public ResponseEntity<?> logoutFcm(Principal principal) {
+        if (principal != null) {
+            userRepository.findByEmail(principal.getName()).ifPresent(user -> {
+                user.setFcmToken(null); // Gỡ Token khỏi thiết bị
+                userRepository.save(user);
+            });
+        }
+        return ResponseEntity.ok("Đã gỡ FCM Token an toàn!");
+    }
+}

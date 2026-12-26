@@ -1,0 +1,145 @@
+### 1. `User` (Người dùng)
+
+* `Id`: Mã định danh người dùng
+* `Email`: Địa chỉ email đăng nhập
+* `PhoneNumber`: Số điện thoại liên hệ
+* `FullName`: Họ và tên đầy đủ
+* `PasswordHash`: Mật khẩu đã mã hóa băm
+* `Role`: Vai trò người dùng (chủ trọ, người thuê...)
+* `IsActive`: Trạng thái còn hoạt động hay bị khóa
+* `CreatedAt`: Thời điểm tạo tài khoản
+* `UpdatedAt`: Thời điểm cập nhật gần nhất
+
+### 2. `Room` (Phòng trọ)
+
+* `Id`: Mã định danh phòng
+* `RoomCode`: Mã phòng (vd: P101)
+* `Name`: Tên hoặc nhãn hiển thị của phòng
+* `Floor`: Tầng của phòng
+* `AreaSquareMeters`: Diện tích phòng (m²)
+* `Capacity`: Sức chứa tối đa số người ở
+* `MonthlyRent`: Giá thuê theo tháng hiện tại
+* `DefaultDeposit`: Tiền cọc mặc định của phòng
+* `Status`: Trạng thái hiện tại (trống, đang ở, bảo trì...)
+* `Description`: Mô tả thêm về phòng
+* `CreatedAt`: Thời điểm tạo phòng
+* `UpdatedAt`: Thời điểm cập nhật gần nhất
+
+### 3. `RoomPriceHistory` (Lịch sử giá phòng)
+
+* `Id`: Mã định danh bản ghi lịch sử giá
+* `RoomId`: Liên kết tới phòng trọ
+* `OldPrice`: Giá thuê cũ trước khi đổi
+* `NewPrice`: Giá thuê mới sau khi đổi
+* `EffectiveFrom`: Ngày bắt đầu áp dụng giá mới
+* `Reason`: Lý do thay đổi giá
+* `ChangedByUserId`: Người thực hiện đổi giá
+* `CreatedAt`: Thời điểm ghi nhận lịch sử
+
+### 4. `RoomStatusHistory` (Lịch sử trạng thái phòng)
+
+* `Id`: Mã định danh bản ghi lịch sử trạng thái
+* `RoomId`: Liên kết tới phòng trọ
+* `OldStatus`: Trạng thái cũ trước khi đổi
+* `NewStatus`: Trạng thái mới sau khi đổi
+* `ChangedAt`: Thời điểm chuyển trạng thái
+* `Note`: Ghi chú lý do đổi trạng thái
+* `ChangedByUserId`: Người thực hiện đổi trạng thái
+
+### 5. `Contract` (Hợp đồng thuê)
+
+* `Id`: Mã định danh hợp đồng
+* `ContractCode`: Mã số hợp đồng
+* `RoomId`: Liên kết tới phòng được thuê
+* `TenantId`: Liên kết tới người thuê đứng tên chính
+* `StartDate`: Ngày bắt đầu hợp đồng
+* `ExpectedEndDate`: Ngày kết thúc dự kiến
+* `ActualEndDate`: Ngày kết thúc thực tế hoặc trả phòng
+* `AgreedMonthlyRent`: Giá thuê chốt theo hợp đồng
+* `DepositAmount`: Số tiền cọc thực tế
+* `Status`: Trạng thái hợp đồng (đang hiệu lực, đã kết thúc, đã hủy...)
+* `Note`: Ghi chú hợp đồng
+* `CreatedAt`: Thời điểm tạo hợp đồng
+* `UpdatedAt`: Thời điểm cập nhật hợp đồng
+
+### 6. `ContractMember` (Thành viên ở cùng)
+
+* `Id`: Mã định danh thành viên
+* `ContractId`: Liên kết tới hợp đồng thuê
+* `UserId`: Liên kết tới tài khoản người dùng (nếu có)
+* `FullName`: Họ tên người ở cùng
+* `PhoneNumber`: Số điện thoại người ở cùng
+* `IdentityNumber`: Số CCCD/CMND
+* `JoinedAt`: Ngày bắt đầu dọn vào ở
+* `LeftAt`: Ngày chuyển ra khỏi phòng
+* `IsPrimaryTenant`: Đánh dấu có phải người đứng tên chính không
+
+### 7. `ContractLog` (Nhật ký biến động hợp đồng)
+
+* `Id`: Mã định danh nhật ký hợp đồng
+* `ContractId`: Liên kết tới hợp đồng
+* `ActionType`: Loại hành động (tạo mới, gia hạn, đổi cọc, thanh lý...)
+* `Description`: Mô tả chi tiết biến động
+* `OldValue`: Giá trị trước khi thay đổi
+* `NewValue`: Giá trị sau khi thay đổi
+* `PerformedByUserId`: Người thực hiện thao tác
+* `CreatedAt`: Thời điểm xảy ra biến động
+
+### 8. `Invoice` (Hóa đơn kỳ tháng)
+
+* `Id`: Mã định danh hóa đơn
+* `InvoiceCode`: Mã hóa đơn
+* `ContractId`: Liên kết tới hợp đồng
+* `BillingMonth`: Kỳ/tháng tính hóa đơn (vd: 2026-12)
+* `RoomFee`: Tiền thuê phòng trong kỳ
+* `ElectricityFee`: Tiền điện trong kỳ
+* `WaterFee`: Tiền nước trong kỳ
+* `ServiceFee`: Tiền dịch vụ khác (rác, mạng, gửi xe...)
+* `DiscountAmount`: Số tiền được giảm trừ
+* `TotalAmount`: Tổng tiền hóa đơn phải thanh toán
+* `PaidAmount`: Tổng số tiền đã thanh toán
+* `Status`: Trạng thái hóa đơn (chưa thanh toán, đóng một phần, đã thanh toán...)
+* `DueDate`: Hạn chót thanh toán
+* `IssuedAt`: Thời điểm xuất hóa đơn
+* `PaidAt`: Thời điểm thanh toán hoàn tất
+
+### 9. `UtilityReading` (Chốt chỉ số điện nước)
+
+* `Id`: Mã định danh lần chốt số
+* `RoomId`: Liên kết tới phòng trọ
+* `BillingMonth`: Kỳ/tháng chốt số
+* `ElectricityOldIndex`: Chỉ số công tơ điện cũ
+* `ElectricityNewIndex`: Chỉ số công tơ điện mới
+* `ElectricityUnitPrice`: Đơn giá điện tại thời điểm chốt
+* `WaterOldIndex`: Chỉ số đồng hồ nước cũ
+* `WaterNewIndex`: Chỉ số đồng hồ nước mới
+* `WaterUnitPrice`: Đơn giá nước tại thời điểm chốt
+* `RecordedByUserId`: Người ghi nhận chỉ số
+* `RecordedAt`: Thời điểm chốt chỉ số
+
+### 10. `PaymentTransaction` (Lịch sử lần thanh toán)
+
+* `Id`: Mã định danh giao dịch thanh toán
+* `InvoiceId`: Liên kết tới hóa đơn được thanh toán
+* `TransactionCode`: Mã giao dịch
+* `Amount`: Số tiền thanh toán ở lần này
+* `PaymentMethod`: Hình thức thanh toán (tiền mặt, chuyển khoản...)
+* `Status`: Trạng thái giao dịch (thành công, hủy, hoàn tiền...)
+* `ReferenceCode`: Mã tham chiếu giao dịch (nếu có)
+* `Note`: Ghi chú giao dịch
+* `PaidAt`: Thời điểm thực hiện thanh toán
+* `RecordedByUserId`: Người ghi nhận giao dịch
+
+### 11. `AuditLog` (Nhật ký thao tác hệ thống)
+
+* `Id`: Mã định danh nhật ký hệ thống
+* `ActorUserId`: Người thực hiện thao tác
+* `EntityName`: Tên thực thể/bảng bị tác động
+* `EntityId`: Mã bản ghi bị tác động
+* `Action`: Tên hành động thực hiện
+* `Summary`: Tóm tắt nội dung thao tác
+* `DetailsJson`: Dữ liệu chi tiết thay đổi dạng JSON
+* `IpAddress`: Địa chỉ IP của nguồn gọi
+* `CreatedAt`: Thời điểm ghi nhận nhật ký
+
+Bạn muốn bỏ/sửa hay thêm dòng nào ở class nào thì cứ liệt kê lại nhé!

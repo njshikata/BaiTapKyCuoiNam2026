@@ -1,0 +1,14 @@
+<section id="lenh-server" class="dark">
+<p class="eyebrow">Thẻ ↔ Server</p>
+<h2>Lệnh server gửi xuống thẻ: chữ ký + nonce</h2>
+<div class="steps" style="margin-bottom:40px;">
+<div class="step"><div class="num">1</div><div class="who">Đầu đọc</div><div class="what">Gửi INS_GET_CHALLENGE</div></div>
+<div class="step"><div class="num">2</div><div class="who">Chip</div><div class="what">Sinh nonce 16 byte ngẫu nhiên, giữ trong RAM</div></div>
+<div class="step"><div class="num">3</div><div class="who">Server</div><div class="what">Ký bằng private key riêng của thẻ</div></div>
+<div class="step"><div class="num">4</div><div class="who">Đầu đọc</div><div class="what">Gửi payload ‖ chữ ký 128 byte</div></div>
+<div class="step"><div class="num">5</div><div class="who">Chip</div><div class="what">Kiểm chữ ký, <b>hủy nonce</b> dù đúng hay sai</div></div>
+</div>
+<p class="formula">sig = SHA256withRSA_privServer( nonce ‖ INS ‖ payload )</p>
+<p class="note" style="margin-top:36px;">Áp dụng cho: mở phiên Admin · nạp / trừ tiền · đặt lại, mở khóa PIN · khóa thẻ · ghi vùng offline. Bridge, đầu đọc, cây quẹt <b>không có khóa</b>, chỉ chuyển bytes.</p>
+<aside>Đi qua 5 bước. Điểm then chốt: nonce do chính chip sinh và hủy ngay sau một lần kiểm. Server ký cả nonce, mã lệnh INS và dữ liệu. Bridge ở giữa không có khóa nên dù bị chiếm cũng không tạo được lệnh: bảo mật đầu cuối giữa server và chip.</aside>
+</section>

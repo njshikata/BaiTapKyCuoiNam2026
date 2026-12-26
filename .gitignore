@@ -1,0 +1,22 @@
+# IDE / build
+.idea/
+.vs/
+.gradle/
+.dart_tool/
+*.user
+/Backend3mon/CuoiKy/BackEnd/target/
+/Backend3mon/CuoiKy/fonend/*/build/
+/Backend3mon/CuoiKy/MayQuetThe/**/bin/
+/Backend3mon/CuoiKy/MayQuetThe/**/obj/
+/Backend3mon/CuoiKy/QuanTriQLPT/**/bin/
+/Backend3mon/CuoiKy/QuanTriQLPT/**/obj/
+
+# Du lieu chay that, ban sao luu, khoa rieng
+/Backend3mon/CuoiKy/BackEnd/storage/
+/Backend3mon/CuoiKy/BackEnd/uploads/
+/Backend3mon/CuoiKy/BAO_MAT_SMARTCARD/the/chip/
+/Backend3mon/CuoiKy/BAO_MAT_SMARTCARD/the/the_*.bat
+_saoluu_*/
+_backup_*/
+*.dump
+firebase-service-account.json

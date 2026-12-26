@@ -1,0 +1,16 @@
+<section id="ma-pin" class="dark">
+<p class="eyebrow">Bên trong chip</p>
+<h2>PIN: chỉ chip biết, chỉ chip kiểm</h2>
+<div class="cols" style="margin-bottom:36px;">
+<div class="card"><h3>Lưu SHA-256(PIN)</h3><p>Trong OwnerPIN, không lưu PIN gốc. Server và bridge không bao giờ nhận PIN.</p></div>
+<div class="card amber"><h3>Trừ lượt trước khi so</h3><p>Rút thẻ giữa chừng không né được bộ đếm. Mã 63Cx báo còn x lần.</p></div>
+<div class="card navy"><h3>Sai 5 lần: khóa cứng</h3><p>Chỉ lệnh có chữ ký server (mở khóa / đặt lại PIN) mới mở được.</p></div>
+</div>
+<table class="t24">
+<tr><th style="width:420px;">Đặc điểm</th><th>Chi tiết</th></tr>
+<tr><td><b>PIN ban đầu</b></td><td>Ngẫu nhiên 6 số (SecureRandom), gửi bằng INS_RESET_PIN có ký; server chỉ lưu BCrypt</td></tr>
+<tr><td><b>Trạng thái “đã nhập PIN”</b></td><td>Nằm trong RAM: rút thẻ là mất; bị xóa sau mỗi thao tác nhạy cảm</td></tr>
+<tr><td><b>Đổi PIN</b></td><td>Chip tự kiểm PIN cũ; đổi xong cây quẹt đăng xuất, bắt nhập lại PIN mới</td></tr>
+</table>
+<aside>PIN được kiểm hoàn toàn trên chip. OwnerPIN trừ lượt trước khi so sánh nên kẻ gian không né được bằng cách rút thẻ. Sai 5 lần thì chỉ lệnh có chữ ký server mới mở được, nên không ai tự phá khóa.</aside>
+</section>

@@ -1,0 +1,13 @@
+<section id="lop-con-lai">
+<p class="eyebrow">Các lớp còn lại</p>
+<h2>Handshake, HMAC, BCrypt, JWT, PBKDF2</h2>
+<table class="t24">
+<tr><th style="width:290px;">Lớp</th><th style="width:300px;">Thuật toán</th><th>Cách làm</th><th style="width:330px;">Chống</th></tr>
+<tr><td><b>Handshake</b> app → server</td><td>RSA PKCS#1 v1.5</td><td>Timestamp mã hóa bằng public key server; lệch quá 60 giây ⇒ từ chối</td><td>Tool ngoài gọi API · phát lại request</td></tr>
+<tr><td><b>Bridge, cây quẹt</b></td><td>HMAC-SHA256</td><td>HMAC(secret, timestamp ‖ method ‖ path ‖ body); sai ⇒ 401</td><td>Giả thiết bị</td></tr>
+<tr><td><b>Mật khẩu</b></td><td>BCrypt</td><td>Muối + cost factor; tối đa 72 ký tự</td><td>Brute-force khi lộ DB</td></tr>
+<tr><td><b>Phiên đăng nhập</b></td><td>JWT (HMAC)</td><td>Ký bằng jwt.secret, có hạn dùng</td><td>Giả token</td></tr>
+<tr><td><b>Mã chung nhà trọ</b></td><td>PBKDF2-SHA256</td><td>Server lưu băm (muối 16 byte, 120.000 vòng); cây chỉ nhận bản băm, so thời gian hằng</td><td>Lộ mã gốc · timing attack</td></tr>
+</table>
+<aside>Các lớp phụ trợ. Đáng nói nhất là mã chung: cây quẹt kiểm được mã ngay cả khi mất mạng mà không giữ mã gốc, nhờ PBKDF2 với muối và 120.000 vòng; so sánh thời gian hằng để chống đo thời gian.</aside>
+</section>

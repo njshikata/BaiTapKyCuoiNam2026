@@ -1,0 +1,21 @@
+<section id="db-chu-ky">
+<p class="eyebrow">Database</p>
+<h2>Chữ ký số trên từng dòng dữ liệu (RSA-2048)</h2>
+<div class="cols" style="gap:40px;">
+<div style="flex:1;">
+<p class="lead" style="margin-bottom:24px;">Chống ai đó mở pgAdmin sửa thẳng DB: đổi role thành ADMIN, đổi mật khẩu băm, đổi public key thẻ…</p>
+<p class="formula" style="font-size:26px;margin-bottom:24px;">chu_ky = SHA256withRSA(<br>&nbsp;&nbsp;tên bảng ‖ các trường quan trọng)</p>
+<p style="font-size:26px;">Ký khi lưu, kiểm khi đọc, quét toàn bộ lúc khởi động. Sai chữ ký: <b>User ⇒ chặn đăng nhập</b>, <b>thẻ ⇒ không cho dùng</b>.</p>
+</div>
+<div style="flex:1;">
+<h3>Vì sao cần cả AES-GCM lẫn chữ ký?</h3>
+<table class="t24">
+<tr><th>Tấn công</th><th style="width:150px;">AES-GCM</th><th style="width:150px;">Chữ ký</th></tr>
+<tr><td>Sửa bản mã</td><td>Chặn</td><td>Chặn</td></tr>
+<tr><td>Chép bản mã của dòng khác sang</td><td><b>Không chặn</b></td><td>Chặn</td></tr>
+<tr><td>Sửa cột không mã hóa (role, mật khẩu băm)</td><td><b>Không chặn</b></td><td>Chặn</td></tr>
+</table>
+</div>
+</div>
+<aside>Khóa ký RSA-2048 nằm trong thư mục keys, không nằm trong DB; private key còn được mã hóa AES. Bảng bên phải giải thích vì sao cần cả hai: GCM không phát hiện được việc chép nguyên bản mã từ dòng khác sang, và không bảo vệ cột không mã hóa như role. Chữ ký gắn nội dung với chính dòng đó.</aside>
+</section>

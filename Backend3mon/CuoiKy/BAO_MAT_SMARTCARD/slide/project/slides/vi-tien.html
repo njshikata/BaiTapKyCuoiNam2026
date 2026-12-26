@@ -1,0 +1,17 @@
+<section id="vi-tien">
+<p class="eyebrow">Thẻ ↔ Server</p>
+<h2>Ví tiền: số dư nằm trong chip</h2>
+<p class="formula" style="font-size:27px;margin-bottom:32px;">Biên lai = SHA256withRSA_privThẻ( nonce ‖ INS ‖ amount ‖ balance ‖ txCounter )</p>
+<table class="t24" style="margin-bottom:28px;">
+<tr><th style="width:250px;">Giao dịch</th><th>Cần gì</th><th style="width:600px;">Vì sao</th></tr>
+<tr><td><b>Nạp</b></td><td>Chữ ký server + nonce; server chỉ ký sau <b>OTP</b></td><td>Chỉ cộng tiền ⇒ không cần PIN</td></tr>
+<tr><td><b>Trừ</b></td><td><b>PIN</b> (chip kiểm) + chữ ký server (+ OTP nếu bật)</td><td>Hai yếu tố: thứ bạn biết + thứ server cấp</td></tr>
+<tr><td><b>Trả offline</b></td><td>PIN · người thuê cho phép · đã tắt OTP</td><td>Chip tự sinh nonce ký biên lai, có mạng lại gửi lên server</td></tr>
+</table>
+<div class="cols" style="gap:24px;">
+<div class="card"><p><b>EEPROM chip:</b> chỉ chip cộng/trừ, server không sửa được số dư</p></div>
+<div class="card amber"><p><b>txCounter</b> chỉ tăng: phát hiện giao dịch mất hoặc bị chèn</p></div>
+<div class="card navy"><p><b>Tối đa 30.000:</b> chip tự chặn vượt mức và chặn trừ khi thiếu tiền</p></div>
+</div>
+<aside>Số dư thật nằm trong chip. Sau mỗi giao dịch chip ký biên lai gồm nonce, mã lệnh, số tiền, số dư mới và bộ đếm giao dịch; server kiểm và lưu cờ mac_valid. Nạp chỉ cần OTP vì cộng tiền không gây hại cho chủ thẻ; trừ tiền bắt buộc PIN.</aside>
+</section>

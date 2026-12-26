@@ -1,0 +1,17 @@
+<section id="rsa-sinh-khoa">
+<p class="eyebrow">Lý thuyết RSA</p>
+<h2>Sinh cặp khóa RSA</h2>
+<div class="steps" style="margin-bottom:44px;">
+<div class="step"><div class="num">1</div><div class="what">Chọn 2 số nguyên tố lớn <b class="mono">p, q</b> (bí mật)</div></div>
+<div class="step"><div class="num">2</div><div class="what"><b class="mono">n = p·q</b><br>modulus, 1024 bit = 128 byte</div></div>
+<div class="step"><div class="num">3</div><div class="what"><b class="mono">φ(n) = (p−1)(q−1)</b></div></div>
+<div class="step"><div class="num">4</div><div class="what">Chọn <b class="mono">e</b>, thường 65537 (0x010001)</div></div>
+<div class="step"><div class="num">5</div><div class="what"><b class="mono">d = e⁻¹ mod φ(n)</b><br>số mũ bí mật</div></div>
+</div>
+<div class="cols">
+<div class="card"><h3>Public key = (n, e)</h3><p>Ai cũng có được. Trong DB: cột <span class="mono">public_key_modulus</span>, <span class="mono">public_key_exponent</span>.</p></div>
+<div class="card amber"><h3>Private key = (n, d)</h3><p>Phải giữ bí mật. Thẻ: nằm trong chip. Server: bảng <span class="mono">smart_card_keys</span>, mã hóa AES-GCM.</p></div>
+</div>
+<p class="note" style="margin-top:36px;">Độ an toàn dựa trên bài toán <b>phân tích n ra thừa số nguyên tố</b>: biết n nhưng không tìm được p, q thì không tính được d.</p>
+<aside>Nếu cô hỏi lý thuyết: đi qua 5 bước sinh khóa. Nhấn mạnh: public key gồm n và e, private key gồm n và d; biết n mà không phân tích được thành p nhân q thì không tính được phi(n), nên không tính được d.</aside>
+</section>

@@ -1,0 +1,17 @@
+<section id="ra-vao">
+<p class="eyebrow">Thẻ ↔ Server</p>
+<h2>Ra vào cổng, tủ, mượn đồ: challenge–response</h2>
+<div class="steps" style="margin-bottom:40px;">
+<div class="step"><div class="num">1</div><div class="who">Server</div><div class="what">Sinh challenge 16 byte ngẫu nhiên</div></div>
+<div class="step"><div class="num">2</div><div class="who">Chip</div><div class="what">Kiểm: thẻ đã cấp + PIN đã đúng</div></div>
+<div class="step"><div class="num">3</div><div class="who">Chip</div><div class="what">Ký challenge bằng private key thẻ · 1 PIN = 1 lần ký</div></div>
+<div class="step"><div class="num">4</div><div class="who">Server</div><div class="what">Kiểm bằng public key thẻ <b>đã lưu trong DB</b></div></div>
+</div>
+<table>
+<tr><th style="width:520px;">Tấn công</th><th>Vì sao thất bại</th></tr>
+<tr><td><b>Phát lại chữ ký cũ</b></td><td>Challenge mới mỗi lần</td></tr>
+<tr><td><b>Clone thẻ</b></td><td>Private key không rời chip ⇒ thẻ copy không ký được</td></tr>
+<tr><td><b>Đầu đọc bỏ qua nhập PIN</b></td><td>PIN kiểm ngay trên chip: chưa nhập PIN thì chip không ký</td></tr>
+</table>
+<aside>Server không tin kết quả do bridge báo; nó tự kiểm chữ ký bằng public key nó đã lưu lúc cấp thẻ. Câu "clone thẻ được không" trả lời ở đây: copy dữ liệu cũng vô ích vì không có private key để ký.</aside>
+</section>

@@ -1,0 +1,13 @@
+<section id="ban-do-the">
+<p class="eyebrow">Tổng quan · 1/2</p>
+<h2>Bản đồ mật mã: trên thẻ và cây quẹt</h2>
+<table>
+<tr><th style="width:230px;">Nằm ở</th><th style="width:420px;">Thuật toán</th><th>Bảo vệ cái gì</th><th style="width:380px;">Tính chất</th></tr>
+<tr><td><b>Chip ↔ Server</b></td><td>RSA-1024 + SHA-256<br><span class="muted">SHA256withRSA, PKCS#1 v1.5</span></td><td>Lệnh server gửi thẻ · ra vào cổng · biên lai ví</td><td>Xác thực · toàn vẹn · chống phát lại</td></tr>
+<tr><td><b>Chip</b></td><td>SHA-256 + OwnerPIN</td><td>Mã PIN, khóa sau 5 lần sai</td><td>Bí mật PIN · chống dò</td></tr>
+<tr><td><b>Chip</b></td><td>AES-128-CBC + SHA-256</td><td>Thông tin và ảnh người thuê trong chip</td><td>Bí mật · toàn vẹn</td></tr>
+<tr><td><b>Chip</b></td><td>ALG_SECURE_RANDOM</td><td>Nonce · IV · khóa AES</td><td>Không đoán trước được</td></tr>
+<tr><td><b>Cây quẹt</b></td><td>PBKDF2-SHA256<br><span class="muted">120.000 vòng, muối 16 byte</span></td><td>Mã chung nhà trọ (kiểm cả khi mất mạng)</td><td>Không cần lưu mã gốc</td></tr>
+</table>
+<aside>Slide tổng quan: phía thẻ dùng RSA cho giao tiếp với server, SHA-256 cho PIN, AES-128 cho dữ liệu cá nhân, bộ sinh số ngẫu nhiên an toàn cho nonce và khóa. Cây quẹt chỉ giữ bản băm PBKDF2 của mã chung.</aside>
+</section>

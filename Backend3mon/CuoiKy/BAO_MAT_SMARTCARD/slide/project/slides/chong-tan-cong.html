@@ -1,0 +1,13 @@
+<section id="chong-tan-cong">
+<p class="eyebrow">Thẻ ↔ Server</p>
+<h2>Mỗi phần được ký chống một kiểu tấn công</h2>
+<table class="t24">
+<tr><th style="width:330px;">Phần được ký</th><th style="width:330px;">Chống</th><th>Ví dụ tấn công thất bại</th></tr>
+<tr><td><b>nonce</b></td><td>Phát lại (replay)</td><td>Ghi trộm lệnh “nạp 50.000đ” rồi gửi lại ⇒ nonce đã hủy ⇒ SW_NO_CHALLENGE</td></tr>
+<tr><td><b>INS</b></td><td>Đổi loại lệnh</td><td>Gắn chữ ký của lệnh “mở admin” vào lệnh “nạp tiền” ⇒ sai chữ ký</td></tr>
+<tr><td><b>payload</b></td><td>Sửa dữ liệu</td><td>Sửa số tiền hoặc PIN mới trên đường truyền ⇒ sai chữ ký</td></tr>
+<tr><td><b>Khóa riêng của thẻ</b></td><td>Dùng chéo thẻ</td><td>Lệnh ký cho thẻ A gửi vào thẻ B ⇒ B kiểm bằng khóa khác ⇒ sai</td></tr>
+</table>
+<p class="note" style="margin-top:36px;"><b>Thẻ đang khóa:</b> chỉ nhận 2 lệnh có ký là mở khóa PIN và khóa thẻ. <b>Khóa server</b> chỉ nạp được 1 lần khi thẻ còn trắng (thẻ đã cấp từ chối, 6A81).</p>
+<aside>Bảng này trả lời câu "chống được gì". Mỗi thứ nằm trong phần được ký đều có lý do: nonce chống phát lại, INS chống đổi lệnh, payload chống sửa dữ liệu, khóa riêng từng thẻ chống dùng chéo.</aside>
+</section>

@@ -1,0 +1,13 @@
+<section id="hoi-dap-2" class="dark">
+<p class="eyebrow">Phản biện · 2/2</p>
+<h2>Câu hỏi thường gặp và cách trả lời</h2>
+<table class="t24">
+<tr><th style="width:560px;">Câu hỏi</th><th>Trả lời ngắn</th></tr>
+<tr><td><b>Mã hóa khác chữ ký số thế nào?</b></td><td>Mã hóa: bí mật, dùng public key người nhận. Chữ ký: toàn vẹn, xác thực, chống chối bỏ, dùng private key người ký</td></tr>
+<tr><td><b>Sao dùng SHA-256?</b></td><td>MD5, SHA-1 đã bị tìm ra va chạm; SHA-256 chưa có va chạm thực tế</td></tr>
+<tr><td><b>Hacker sửa DB, đổi public key thẻ?</b></td><td>Hai lớp: cột mã hóa AES-GCM (không có khóa AES) + chữ ký RSA-2048 của dòng ⇒ server chặn thẻ</td></tr>
+<tr><td><b>Bridge hoặc cây quẹt bị hack?</b></td><td>Không giữ khóa nào ⇒ không tạo được lệnh nạp tiền, không sửa được biên lai</td></tr>
+<tr><td><b>Mất mạng thì mở cổng thế nào?</b></td><td>Thẻ + PIN (chip kiểm) + mã chung (so với bản băm PBKDF2 đã tải); có mạng lại gửi nhật ký</td></tr>
+</table>
+<aside>Năm câu tiếp theo. Câu sửa database nên nhấn hai lớp: mã hóa và chữ ký. Câu mất mạng nhấn rằng cây quẹt chỉ có bản băm của mã chung.</aside>
+</section>

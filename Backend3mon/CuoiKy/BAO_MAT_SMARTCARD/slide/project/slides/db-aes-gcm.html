@@ -1,0 +1,19 @@
+<section id="db-aes-gcm">
+<p class="eyebrow">Database</p>
+<h2>Mã hóa database: AES-256-GCM</h2>
+<div class="cols" style="margin-bottom:36px;">
+<div class="card"><h3>Tự động</h3><p>@Convert: Hibernate mã hóa khi ghi, giải mã khi đọc. Dữ liệu cũ tự mã hóa lúc khởi động.</p></div>
+<div class="card amber"><h3>Khóa 256 bit</h3><p>Trong application.properties, không nằm trong DB. IV 12 byte ngẫu nhiên mỗi lần.</p></div>
+<div class="card navy"><h3>Tag 16 byte</h3><p>Sửa 1 byte bản mã ⇒ giải mã báo lỗi ngay.</p></div>
+</div>
+<div class="cols" style="gap:36px;">
+<table class="t24" style="flex:1;">
+<tr><th></th><th>GCM (đang dùng)</th><th>CBC</th></tr>
+<tr><td><b>Kiểu</b></td><td>Có xác thực (AEAD)</td><td>Chỉ mã hóa</td></tr>
+<tr><td><b>Phát hiện sửa</b></td><td>Có (tag)</td><td>Không</td></tr>
+<tr><td><b>Padding oracle</b></td><td>Không bị</td><td>Có thể bị</td></tr>
+</table>
+<div class="card" style="flex:1;border-top-color:#F2A541;"><h3>Email: mã hóa tất định</h3><p class="mono" style="font-size:24px;">IV = HMAC-SHA256(khóaIV, email)[0..12]</p><p style="margin-top:12px;">Cùng email ⇒ cùng bản mã ⇒ vẫn tìm theo email và giữ UNIQUE. Chỉ lộ “hai dòng trùng email”.</p></div>
+</div>
+<aside>GCM là mã hóa có xác thực: vừa giữ bí mật vừa phát hiện bị sửa, khác CBC phải thêm MAC. Email dùng IV tất định từ HMAC để vẫn tìm kiếm và kiểm trùng được; đánh đổi là lộ việc hai dòng cùng email, không lộ nội dung.</aside>
+</section>

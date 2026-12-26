@@ -1,0 +1,14 @@
+<section id="ban-do-server">
+<p class="eyebrow">Tổng quan · 2/2</p>
+<h2>Bản đồ mật mã: server và database</h2>
+<table>
+<tr><th style="width:280px;">Nằm ở</th><th style="width:400px;">Thuật toán</th><th>Bảo vệ cái gì</th><th style="width:360px;">Tính chất</th></tr>
+<tr><td><b>Database</b></td><td>AES-256-GCM</td><td>Email, CCCD, SĐT, ngày sinh, quê quán, public key thẻ, private key server</td><td>Bí mật · toàn vẹn</td></tr>
+<tr><td><b>Database</b></td><td>RSA-2048 + SHA-256</td><td>Chữ ký trên từng dòng: User, thẻ, khóa thẻ, hồ sơ…</td><td>Chống sửa thẳng DB</td></tr>
+<tr><td><b>App → Server</b></td><td>RSA PKCS#1 v1.5</td><td>Timestamp trong mọi request (handshake)</td><td>Chỉ app thật gọi được</td></tr>
+<tr><td><b>Bridge, cây quẹt</b></td><td>HMAC-SHA256</td><td>Kênh đầu đọc thẻ và cây quẹt</td><td>Xác thực thiết bị</td></tr>
+<tr><td><b>Server</b></td><td>BCrypt</td><td>Mật khẩu đăng nhập, PIN ban đầu</td><td>Băm chậm, có muối</td></tr>
+<tr><td><b>Server</b></td><td>JWT (ký HMAC)</td><td>Phiên đăng nhập</td><td>Token không giả được</td></tr>
+</table>
+<aside>Phía server: AES-256-GCM giữ bí mật dữ liệu trong DB, chữ ký RSA-2048 chống sửa DB trực tiếp, handshake RSA và HMAC xác thực app và thiết bị, BCrypt cho mật khẩu, JWT cho phiên.</aside>
+</section>

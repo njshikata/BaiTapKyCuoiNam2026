@@ -1,0 +1,16 @@
+<section id="rsa-1024-2048">
+<p class="eyebrow">Thẻ ↔ Server</p>
+<h2>Hai cặp khóa so sánh, và vì sao 1024 / 2048</h2>
+<table class="t24" style="margin-bottom:36px;">
+<tr><th style="width:300px;"></th><th>Cặp khóa THẺ</th><th>Cặp khóa SERVER riêng của thẻ</th></tr>
+<tr><td><b>Sinh ở đâu</b></td><td>Trên chip, lúc cài applet</td><td>Server, KeyPairGenerator RSA 1024 + SecureRandom</td></tr>
+<tr><td><b>Private key</b></td><td>Chỉ trong chip, không lệnh nào đọc ra</td><td>smart_card_keys, mã hóa AES-256-GCM</td></tr>
+<tr><td><b>Dùng để ký</b></td><td>Challenge ra vào · biên lai ví</td><td>Lệnh admin · nạp/trừ tiền · PIN · khóa thẻ</td></tr>
+<tr><td><b>Ai kiểm</b></td><td>Server, bằng public key thẻ đã lưu</td><td>Chip, bằng public key server</td></tr>
+</table>
+<div class="cols">
+<div class="card"><h3>Chip: RSA-1024</h3><p>JavaCard hỗ trợ ổn định, chip ít RAM. Chữ ký 128 byte vừa một APDU ngắn (≤ 255 byte) cùng dữ liệu.</p></div>
+<div class="card navy"><h3>Database: RSA-2048</h3><p>Server không bị giới hạn phần cứng nên dùng mức chuẩn hiện nay (NIST khuyến nghị ≥ 2048).</p></div>
+</div>
+<aside>Nếu bị hỏi "1024 có yếu không": thừa nhận 1024 nay bị coi là yếu, chọn vì giới hạn chip và kích thước APDU. Nâng cấp bằng LENGTH_RSA_2048 cộng extended APDU hoặc ECC P-256. Mỗi thẻ một khóa riêng cũng giới hạn thiệt hại nếu một khóa bị phá.</aside>
+</section>

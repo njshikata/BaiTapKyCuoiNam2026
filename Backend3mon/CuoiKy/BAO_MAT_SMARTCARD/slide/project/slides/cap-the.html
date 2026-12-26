@@ -1,0 +1,16 @@
+<section id="cap-the">
+<p class="eyebrow">Tổng kết luồng</p>
+<h2>Cấp một thẻ mới qua 8 bước</h2>
+<table class="t24">
+<tr><th style="width:90px;">#</th><th style="width:640px;">Lệnh / hành động</th><th>Kết quả</th></tr>
+<tr><td><b>1</b></td><td>Cắm thẻ trắng · đọc public key thẻ</td><td>Server có public key thẻ, tính UID</td></tr>
+<tr><td><b>2</b></td><td>Server sinh RSA-1024</td><td>Cặp khóa server riêng của thẻ (private lưu AES-GCM, có ký)</td></tr>
+<tr><td><b>3</b></td><td>INS_SET_SERVER_KEY</td><td>Chip nhận public key server, <b>một lần duy nhất</b></td></tr>
+<tr><td><b>4</b></td><td>INS_GET_CHALLENGE → INS_ADMIN_AUTH (có ký)</td><td>Mở phiên Admin</td></tr>
+<tr><td><b>5</b></td><td>INS_UPDATE_INFO / INS_UPDATE_IMG</td><td>Chip mã hóa AES-128, lưu hash</td></tr>
+<tr><td><b>6</b></td><td>INS_RESET_PIN (có ký)</td><td>PIN ngẫu nhiên 6 số; server không lưu PIN</td></tr>
+<tr><td><b>7</b></td><td>INS_SET_OFFLINE (có ký)</td><td>Cờ ủy quyền offline + số tủ</td></tr>
+<tr><td><b>8</b></td><td>Lưu bảng smart_cards</td><td>Public key thẻ (AES-GCM) + chữ ký RSA-2048</td></tr>
+</table>
+<aside>Slide tổng kết, ghép mọi cơ chế lại trong một luồng. Có thể vẽ tay sơ đồ theo 8 bước này nếu cô yêu cầu.</aside>
+</section>

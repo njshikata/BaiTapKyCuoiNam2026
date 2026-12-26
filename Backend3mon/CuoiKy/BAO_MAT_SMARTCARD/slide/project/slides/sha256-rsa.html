@@ -1,0 +1,18 @@
+<section id="sha256-rsa">
+<p class="eyebrow">Lý thuyết RSA</p>
+<h2>SHA256withRSA hoạt động thế nào</h2>
+<div class="cols" style="margin-bottom:36px;">
+<div class="card"><h3>Ký (private key)</h3>
+<p class="mono" style="font-size:25px;line-height:1.6;">1. h = SHA-256(thông điệp) → 32 byte<br>2. m = 00 01 FF…FF 00 ‖ DigestInfo ‖ h<br>3. s = mᵈ mod n → chữ ký 128 byte</p></div>
+<div class="card amber"><h3>Kiểm (public key)</h3>
+<p class="mono" style="font-size:25px;line-height:1.6;">1. m′ = sᵉ mod n<br>2. Lấy h trong m′<br>3. So với SHA-256(thông điệp) tự tính</p></div>
+</div>
+<table class="t24">
+<tr><th style="width:560px;">Câu hỏi</th><th>Trả lời</th></tr>
+<tr><td><b>Vì sao ký trên hash?</b></td><td>RSA chỉ xử lý khối nhỏ hơn n; hash rút thông điệp bất kỳ về 32 byte</td></tr>
+<tr><td><b>Vì sao cần padding?</b></td><td>Chặn tấn công đại số: RSA thô có tính chất nhân</td></tr>
+<tr><td><b>Sửa 1 bit thông điệp?</b></td><td>h đổi hoàn toàn ⇒ chữ ký sai</td></tr>
+<tr><td><b>Sao không MD5, SHA-1?</b></td><td>Đã bị tìm ra va chạm ⇒ giả được chữ ký</td></tr>
+</table>
+<aside>Ký: băm SHA-256, đóng gói PKCS#1 v1.5 cho đủ 128 byte, rồi lũy thừa d mod n. Kiểm: lũy thừa e mod n để lấy lại khối, so phần hash. Bốn câu "vì sao" ở dưới là các câu dễ bị hỏi.</aside>
+</section>

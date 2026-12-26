@@ -1,0 +1,22 @@
+<section id="hai-cap-khoa">
+<p class="eyebrow">Thẻ ↔ Server</p>
+<h2>Mỗi thẻ có hai cặp khóa RSA riêng</h2>
+<div class="cols" style="gap:0;align-items:stretch;">
+<div class="keybox server">
+<h3>SERVER · database</h3>
+<div class="key priv"><b>Private key SERVER</b> của thẻ<br>smart_card_keys · AES-256-GCM</div>
+<div class="key pub"><b>Public key THẺ</b><br>smart_cards · AES-GCM + chữ ký</div>
+</div>
+<div class="arrows">
+<div><p class="arrow-label">server ký lệnh</p><x-shape kind="arrow-right" style="background:#F2A541;width:220px;height:56px;"></x-shape></div>
+<div><x-shape kind="arrow-left" style="background:#2BB3A3;width:220px;height:56px;"></x-shape><p class="arrow-label">thẻ ký biên lai, ra vào</p></div>
+</div>
+<div class="keybox chip">
+<h3>CHIP THẺ</h3>
+<div class="key pub"><b>Public key SERVER</b><br>nạp 1 lần lúc cấp thẻ</div>
+<div class="key priv"><b>Private key THẺ</b><br>sinh trên chip, không bao giờ ra ngoài</div>
+</div>
+</div>
+<p class="note" style="margin-top:36px;"><b>Card UID</b> = 8 byte đầu SHA-256(modulus ‖ exponent): UID gắn với khóa, đổi chip là đổi UID.</p>
+<aside>Sơ đồ quan trọng nhất. Mỗi bên giữ private key của mình và public key của bên kia. Server ký lệnh, chip kiểm bằng public key server. Chip ký biên lai và challenge, server kiểm bằng public key thẻ đã lưu lúc cấp. Private key thẻ sinh trên chip, không có lệnh nào đọc ra.</aside>
+</section>
