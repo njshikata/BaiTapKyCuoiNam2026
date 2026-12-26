@@ -31,6 +31,9 @@ public class LoginController {
     private LoginAttemptService loginAttempts;
 
     @Autowired
+    private org.springframework.security.crypto.password.PasswordEncoder passwordEncoder;
+
+    @Autowired
     private AuditService audit;
 
     /**
@@ -54,9 +57,23 @@ public class LoginController {
             audit.log(response.getEmail(), "LOGIN_SUCCESS", "users", null, null, http);
             return ResponseEntity.ok(response);
         } catch (LockedException | DisabledException e) {
-            audit.log(null, "LOGIN_BLOCKED", "users", null, null, http);
-            return ResponseEntity.status(403).body("Tài khoản đã bị khóa (hợp đồng đã chấm dứt hoặc chủ trọ tạm khóa). Vui lòng liên hệ chủ trọ.");
+            // Spring kiểm trạng thái khóa TRƯỚC mật khẩu: trước đây gõ sai mật khẩu vẫn nhận "Tài khoản đã bị khóa"
+            // -> ai cũng dò được email nào tồn tại và đang bị khóa. Chỉ báo khóa khi mật khẩu đúng.
+            boolean dungMatKhau = userRepository.findByEmail(loginDTO.getEmail())
+                    .map(u -> u.getPassword() != null && passwordEncoder.matches(loginDTO.getPassword(), u.getPassword()))
+                    .orElse(false);
+            if (dungMatKhau) {
+                audit.log(null, "LOGIN_BLOCKED", "users", null, null, http);
+                return ResponseEntity.status(403).body("Tài khoản đã bị khóa (hợp đồng đã chấm dứt hoặc chủ trọ tạm khóa). Vui lòng liên hệ chủ trọ.");
+            }
+            return saiDangNhap(loginDTO, http);
         } catch (Exception e) {
+            return saiDangNhap(loginDTO, http);
+        }
+    }
+
+    private ResponseEntity<?> saiDangNhap(LoginDTO loginDTO, HttpServletRequest http) {
+        {
             int left = loginAttempts.fail(loginDTO.getEmail());
             audit.log(null, "LOGIN_FAILED", "users", null, null, http);
             if (left <= 0) {
