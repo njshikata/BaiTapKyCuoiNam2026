@@ -183,8 +183,11 @@ class ResidentCardView extends StatelessWidget {
         ]),
       );
 
-  /// "ABCDEF0123456789" -> "ABCD EF01 2345 6789"
+  /// "ABCDEF0123456789" -> "ABCD EF01 2345 6789".
+  /// UID dạng mới đã có dấu gạch ("00555627122026-QLPT-18E3E356-0111E66B"): tách theo dấu gạch, không cắt 4 ký tự
+  /// (trước đây ra "0055 5627 1220 26-Q LPT- 18E3 …").
   static String _groupUid(String uid) {
+    if (uid.contains('-')) return uid.split('-').where((p) => p.isNotEmpty).join('  ');
     final b = StringBuffer();
     for (var i = 0; i < uid.length; i++) {
       if (i > 0 && i % 4 == 0) b.write(' ');
