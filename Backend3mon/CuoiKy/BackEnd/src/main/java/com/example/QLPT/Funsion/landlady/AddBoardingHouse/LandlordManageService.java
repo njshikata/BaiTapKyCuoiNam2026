@@ -27,6 +27,8 @@ public class LandlordManageService {
     @Autowired private PropertyRepository propertyRepository;
     @Autowired private RoomRepository roomRepository;
     @Autowired private ContractRepository contractRepository;
+    @Autowired @org.springframework.context.annotation.Lazy
+    private com.example.QLPT.Funsion.landlady.Contract.ContractService contractService;
     @Autowired private InvoiceRepository invoiceRepository; // Đưa lên đây để dùng chung cho cả class
 
     // Lấy thông tin chủ trọ đang đăng nhập (dùng chung cho các hàm)
@@ -95,41 +97,18 @@ public class LandlordManageService {
     // =====================================
     @Transactional
     public String assignTenantToRoom(LandlordManageDTOs.AssignTenantDTO dto) {
-        User landlord = getCurrentLandlord();
-
-        Room room = roomRepository.findById(dto.getRoomId())
-                .orElseThrow(() -> new RuntimeException("Không tìm thấy phòng!"));
-
-        if (!room.getProperty().getLandlord().getId().equals(landlord.getId())) {
-            throw new RuntimeException("Bạn không có quyền quản lý phòng này!");
-        }
-        if (room.getStatus() != Enum.RoomStatus.AVAILABLE) {
-            throw new RuntimeException("Phòng này hiện không trống!");
-        }
-
+        // API cũ (app Flutter cũ): trước đây tự tạo hợp đồng không kiểm tra gì – nhận ngày kết thúc trước ngày bắt đầu,
+        // giao phòng thứ 2 cho người đang có hợp đồng, hợp đồng thiếu giá thuê/mã. Nay đi qua luồng hợp đồng chuẩn.
         User tenant = userRepository.findByEmail(dto.getTenantEmail())
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy khách thuê có email này!"));
-
-        if (tenant.getRole() != Enum.Role.TENANT) {
-            throw new RuntimeException("Email này không phải là tài khoản Khách thuê!");
-        }
-
-        Contract contract = Contract.builder()
-                .room(room)
-                .tenant(tenant)
-                .startDate(dto.getStartDate() != null ? dto.getStartDate() : LocalDate.now())
-                .endDate(dto.getEndDate())
-                .depositAmount(dto.getDeposit() != null ? dto.getDeposit() : BigDecimal.ZERO)
-                .depositStatus(Enum.DepositStatus.UNPAID)
-                .status(Enum.ContractStatus.ACTIVE)
-                .createdAt(LocalDateTime.now())
-                .build();
-        contractRepository.save(contract);
-
-        room.setStatus(Enum.RoomStatus.RENTED);
-        roomRepository.save(room);
-
-        return "Đã thêm khách thuê " + tenant.getFullName() + " vào phòng " + room.getRoomNumber() + " thành công!";
+        var req = new com.example.QLPT.Funsion.landlady.Contract.ContractDTO.CreateRequest();
+        req.setRoomId(dto.getRoomId());
+        req.setTenantId(tenant.getId());
+        req.setStartDate(dto.getStartDate() != null ? dto.getStartDate() : LocalDate.now());
+        req.setEndDate(dto.getEndDate());
+        req.setDepositAmount(dto.getDeposit());
+        var hd = contractService.create(req);
+        return "Đã thêm khách thuê " + tenant.getFullName() + " vào phòng " + hd.getSummary().getRoomNumber() + " thành công!";
     }
 
     // =====================================
@@ -206,11 +185,22 @@ public class LandlordManageService {
         if (dto.getAmenities() != null) room.setAmenities(dto.getAmenities());
 
         if (dto.getStatus() != null) {
+            Enum.RoomStatus moi;
             try {
-                room.setStatus(Enum.RoomStatus.valueOf(dto.getStatus()));
+                moi = Enum.RoomStatus.valueOf(dto.getStatus());
             } catch (IllegalArgumentException e) {
                 throw new RuntimeException("Trạng thái phòng không hợp lệ!");
             }
+            // Trạng thái "đang thuê" do hợp đồng quyết định. Trước đây đổi tay được: phòng đang có hợp đồng về "Trống"
+            // (rồi cho người khác thuê chồng), phòng trống thành "Đang thuê" khi không có ai.
+            boolean coHopDong = contractRepository.findByRoomIdAndStatus(room.getId(), Enum.ContractStatus.ACTIVE).isPresent();
+            if (coHopDong && moi != Enum.RoomStatus.RENTED) {
+                throw new RuntimeException("Phòng " + room.getRoomNumber() + " đang có hợp đồng hiệu lực – hãy chấm dứt hợp đồng trước khi đổi trạng thái");
+            }
+            if (!coHopDong && moi == Enum.RoomStatus.RENTED) {
+                throw new RuntimeException("Phòng chỉ chuyển sang \"Đang thuê\" khi tạo hợp đồng");
+            }
+            room.setStatus(moi);
         }
 
         room.setUpdatedAt(LocalDateTime.now());
