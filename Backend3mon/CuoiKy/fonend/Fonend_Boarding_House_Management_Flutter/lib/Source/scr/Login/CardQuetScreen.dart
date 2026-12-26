@@ -116,21 +116,65 @@ class _CardQuetScreenState extends State<CardQuetScreen> {
     }
   }
 
-  /// Xác thực RSA mở cổng / tủ đồ / mượn trả vật dụng.
-  Future<void> _onDoorAction(String action, String title, {bool askNote = false}) async {
-    String? note;
-    if (askNote) {
-      note = await _askTextDialog(title, 'Nhập tên / mã vật dụng (VD: Máy khoan #02)');
-      if (note == null) return;
+  /// Mượn / trả: chọn trong danh mục của khu trọ (trước đây gõ chữ tự do, để trống vẫn "ghi nhận mượn").
+  Future<void> _onItemAction({required bool borrow}) async {
+    setState(() => _loading = true);
+    Map<String, dynamic> data;
+    try {
+      data = await CardQuetAPI.items(_scanned!.cardUid);
+    } catch (e) {
+      _toast(e.toString().replaceFirst('Exception: ', ''), error: true);
+      if (mounted) setState(() => _loading = false);
+      return;
     }
+    if (mounted) setState(() => _loading = false);
+    final list = List<Map<String, dynamic>>.from(
+        ((borrow ? data['items'] : data['borrowed']) as List? ?? const []).map((e) => Map<String, dynamic>.from(e as Map)));
+    if (list.isEmpty) {
+      _toast(borrow ? 'Khu trọ chưa có vật dụng cho mượn' : 'Thẻ này không mượn món đồ nào', error: true);
+      return;
+    }
+    if (!mounted) return;
+    final chon = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: Text(borrow ? 'Chọn vật dụng muốn mượn' : 'Chọn đồ muốn trả'),
+        children: list.map((it) {
+          final con = borrow ? (it['available'] as num? ?? 0).toInt() : 1;
+          return SimpleDialogOption(
+            onPressed: con > 0 ? () => Navigator.pop(ctx, it) : null,
+            child: Row(children: [
+              Expanded(child: Text('${borrow ? it['name'] : it['itemName']}',
+                  style: TextStyle(fontSize: 16, color: con > 0 ? null : Colors.grey))),
+              Text(borrow ? (con > 0 ? 'còn $con' : 'hết') : '${it['borrowedAt'] ?? ''}',
+                  style: TextStyle(color: con > 0 ? Colors.green : Colors.grey)),
+            ]),
+          );
+        }).toList(),
+      ),
+    );
+    if (chon == null) return;
+    setState(() => _loading = true);
+    try {
+      final res = borrow
+          ? await CardQuetAPI.borrowItem(cardUid: _scanned!.cardUid, pin: _verifiedPin, itemId: (chon['itemId'] as num).toInt())
+          : await CardQuetAPI.returnItem(cardUid: _scanned!.cardUid, pin: _verifiedPin, loanId: (chon['loanId'] as num).toInt());
+      _toast('${res['message'] ?? ''}', error: res['granted'] != true);
+    } catch (e) {
+      _toast(e.toString().replaceFirst('Exception: ', ''), error: true);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
 
+  /// Xác thực RSA mở cổng / tủ đồ.
+  Future<void> _onDoorAction(String action, String title) async {
     setState(() => _loading = true);
     try {
       final res = await CardQuetAPI.access(
         cardUid: _scanned!.cardUid,
         pin: _verifiedPin,
         action: action,
-        note: note,
       );
       _toast(res.message, error: !res.granted);
     } catch (e) {
@@ -273,24 +317,6 @@ class _CardQuetScreenState extends State<CardQuetScreen> {
     } finally {
       if (mounted) setState(() => _loading = false);
     }
-  }
-
-  Future<String?> _askTextDialog(String title, String hint) async {
-    final ctrl = TextEditingController();
-    return showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(title),
-        content: TextField(
-          controller: ctrl,
-          decoration: InputDecoration(hintText: hint, border: const OutlineInputBorder()),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Hủy')),
-          ElevatedButton(onPressed: () => Navigator.pop(ctx, ctrl.text), child: const Text('Xác nhận')),
-        ],
-      ),
-    );
   }
 
   void _resetSession() {
@@ -651,7 +677,7 @@ class _CardQuetScreenState extends State<CardQuetScreen> {
                 icon: Icons.handyman_outlined,
                 label: 'Mượn Vật Dụng',
                 color: Colors.deepPurple,
-                onTap: () => _onDoorAction('ITEM_BORROW', 'Mượn vật dụng', askNote: true),
+                onTap: () => _onItemAction(borrow: true),
               ),
             ),
             const SizedBox(width: 10),
@@ -660,7 +686,7 @@ class _CardQuetScreenState extends State<CardQuetScreen> {
                 icon: Icons.assignment_return_outlined,
                 label: 'Trả Vật Dụng',
                 color: Colors.purple,
-                onTap: () => _onDoorAction('ITEM_RETURN', 'Trả vật dụng', askNote: true),
+                onTap: () => _onItemAction(borrow: false),
               ),
             ),
           ],

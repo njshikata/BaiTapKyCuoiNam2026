@@ -50,6 +50,18 @@ class CardQuetAPI {
     return SwipeResult.fromJson(CardHttp.map(data));
   }
 
+  /// Danh mục vật dụng của khu trọ ("items": itemId, name, available) và đồ thẻ đang mượn ("borrowed": loanId, itemName).
+  static Future<Map<String, dynamic>> items(String cardUid) async =>
+      CardHttp.map(await _post('$_base/items', {'cardUid': cardUid}));
+
+  /// Mượn 1 món trong danh mục (PIN + chip ký RSA). Trả về {granted, itemName, message}.
+  static Future<Map<String, dynamic>> borrowItem({required String cardUid, required String pin, required int itemId}) async =>
+      CardHttp.map(await _post('$_base/items/borrow', {'cardUid': cardUid, 'pin': pin, 'itemId': itemId}));
+
+  /// Trả 1 lượt mượn của chính thẻ này.
+  static Future<Map<String, dynamic>> returnItem({required String cardUid, required String pin, required int loanId}) async =>
+      CardHttp.map(await _post('$_base/items/return', {'cardUid': cardUid, 'pin': pin, 'loanId': loanId}));
+
   /// Gửi mã OTP 6 số về app người thuê để xác nhận thanh toán tại trạm.
   static Future<WalletOtpTicket> requestWalletOtp({
     required String cardUid,

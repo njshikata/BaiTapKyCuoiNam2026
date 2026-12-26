@@ -81,6 +81,16 @@ public class KioskService {
         return buildScanInfo(uid);
     }
 
+    /** Thẻ yêu cầu phải là thẻ đang cắm trên đầu đọc của trạm (không thao tác theo UID gõ tay từ xa). */
+    public void requireInReader(String cardUid) {
+        if (cardUid == null || cardUid.isBlank()) throw new IllegalArgumentException("Thiếu mã thẻ");
+        JsonNode status = bridge.status();
+        String uid = status.path("cardUid").asText("").trim();
+        if (!status.path("cardPresent").asBoolean(true) || !uid.equalsIgnoreCase(cardUid.trim())) {
+            throw new IllegalArgumentException("Thẻ không còn trên đầu đọc – vui lòng quẹt lại");
+        }
+    }
+
     /** Bước 2A: Nhập PIN -> giải mã AES toàn bộ thông tin, ảnh và số dư từ chip. */
     @Transactional(readOnly = true)
     public KioskDTO.ReadChipResponse readChip(KioskDTO.ReadChipRequest req) {
