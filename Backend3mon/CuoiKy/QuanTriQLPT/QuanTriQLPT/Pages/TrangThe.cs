@@ -79,7 +79,7 @@ namespace QuanTriQLPT.Pages
             _bang.Nap(tat, c => new object[]
             {
                 c.S("cardUid"), c.S("holderName"), c.S("roomNumber") == "" ? "" : "P." + c.S("roomNumber") + " · " + c.S("propertyName"),
-                (c.B("expired") ? "Hết hạn · " : "") + TenTt(c.S("status")), c.S("expiryDate"), c["lastKnownBalance"] == null ? null : c.D("lastKnownBalance"),
+                (c.B("expired") ? "Hết hạn · " : "") + TenTt(c.S("status")), c.S("expiryDate"), c["lastKnownBalance"] == null ? null : c.D("lastKnownBalance") * 1000,
                 c.B("chipSyncPending") ? "Chờ ghi lại" : c.B("inReader") ? "Trong đầu đọc" : "Đã đồng bộ", c.S("lastSeenAt"),
             }, c => c.S("id"));
             _bang.Loc(_tim.Text);
@@ -128,7 +128,7 @@ namespace QuanTriQLPT.Pages
                     ("UID", k.S("cardUid")), ("Trạng thái", TenTt(k.S("status")) + (k.B("expired") ? " · đã hết hạn" : "")),
                     ("Chủ thẻ", k.S("holderName")), ("Ngày sinh", Fmt.Ngay(d.S("dateOfBirth"))), ("Email", d.S("tenantEmail")),
                     ("Phòng", "P." + k.S("roomNumber") + " · " + k.S("propertyName")), ("Cấp ngày", Fmt.Ngay(d.S("issuedDate"))),
-                    ("Hết hạn", Fmt.Ngay(k.S("expiryDate"))), ("Số dư ví (lần đọc gần nhất)", k["lastKnownBalance"] == null ? "—" : Fmt.Tien(k.D("lastKnownBalance"))),
+                    ("Hết hạn", Fmt.Ngay(k.S("expiryDate"))), ("Số dư ví (lần đọc gần nhất)", k["lastKnownBalance"] == null ? "—" : Fmt.Tien(k.D("lastKnownBalance") * 1000)),
                     ("Hợp đồng", d.S("contractId")), ("Chip", k.B("chipSyncPending") ? "Hồ sơ đã đổi – chờ ghi lại chip" : "Đã đồng bộ"),
                     ("Phiên bản thông tin / ảnh", k.S("infoVersion") + " / " + k.S("photoVersion")),
                     ("Dùng gần nhất", Fmt.NgayGio(k.S("lastSeenAt"))), ("Tạo lúc", Fmt.NgayGio(d.S("createdAt"))),
@@ -156,8 +156,8 @@ namespace QuanTriQLPT.Pages
             if (c == null) return;
             using var w = new CuaSoDanhSach("Giao dịch ví – thẻ " + c.S("cardUid"),
                 async () => (await ApiClient.GetAsync($"/api/landlady/cards/{c.S("id")}/transactions?page=0&size=200")).A("items").Items(),
-                t => new object[] { t.S("createdAt"), t.S("type") == "CREDIT" ? "Nạp" : t.S("type") == "DEBIT" ? "Trừ" : t.S("type"), t.D("amount"),
-                    t["balanceAfter"] == null ? null : t.D("balanceAfter"), t.B("macValid") ? "Chữ ký chip hợp lệ" : "Sai chữ ký chip", t.S("description") },
+                t => new object[] { t.S("createdAt"), t.S("type") == "CREDIT" ? "Nạp" : t.S("type") == "DEBIT" ? "Trừ" : t.S("type"), t.D("amount") * 1000,
+                    t["balanceAfter"] == null ? null : t.D("balanceAfter") * 1000, t.B("macValid") ? "Chữ ký chip hợp lệ" : "Sai chữ ký chip", t.S("description") },
                 t => t.S("id"), 980, 560);
             w.Bang.Ngay("t", "Thời gian", 70, true).Chu("k", "Loại", 40).Tien("a", "Số tiền", 55).Tien("b", "Số dư sau", 55).Chu("m", "Xác thực", 70, true).Chu("d", "Nội dung", 110);
             w.ShowDialog(FindForm());
@@ -191,11 +191,14 @@ namespace QuanTriQLPT.Pages
             var c = The;
             if (c == null) return;
             using var h = new HopThoai("Nạp tiền ví – " + c.S("holderName"), 500, "Gửi OTP")
-                .So("tien", "Số tiền nạp", null, true, 1_000, 50_000_000, "đ")
+                .So("tien", "Số tiền nạp", null, true, 1_000, 30_000_000, "đ")
                 .Chu("nd", "Nội dung", "Nạp tiền tại quầy", false, 200)
                 .GhiChu("Hệ thống gửi mã OTP 6 số về ứng dụng của người thuê; người thuê đọc mã để xác nhận. Thẻ phải đang nằm trong đầu đọc.");
+            // Chip/server tính tiền theo đơn vị 1.000đ (MAX 30.000 = 30 triệu). Trước đây gửi thẳng số đồng:
+            // nạp 500.000đ bị server từ chối, còn gõ 20.000 (tưởng 20 nghìn) thì thẻ được cộng 20 triệu.
+            h.KiemTra = () => (h.Int("tien") ?? 0) % 1000 != 0 ? "Số tiền nạp phải tròn nghìn (VD 500.000)" : null;
             JsonNode otp = null;
-            h.KhiLuu = async () => otp = await ApiClient.PostAsync($"/api/landlady/cards/{c.S("id")}/wallet/otp", new { type = "CREDIT", amount = h.Int("tien") });
+            h.KhiLuu = async () => otp = await ApiClient.PostAsync($"/api/landlady/cards/{c.S("id")}/wallet/otp", new { type = "CREDIT", amount = (h.Int("tien") ?? 0) / 1000 });
             if (h.ShowDialog(FindForm()) != DialogResult.OK) return;
             int soTien = h.Int("tien") ?? 0;
             string nd = h.Str("nd");
@@ -203,9 +206,9 @@ namespace QuanTriQLPT.Pages
                 .Chu("otp", "Mã OTP người thuê đọc", "", true, 6);
             JsonNode kq = null;
             x.KhiLuu = async () => kq = await ApiClient.PostAsync($"/api/landlady/cards/{c.S("id")}/credit",
-                new { amount = soTien, requestId = otp.S("requestId"), otp = x.Str("otp"), description = nd });
+                new { amount = soTien / 1000, requestId = otp.S("requestId"), otp = x.Str("otp"), description = nd });
             if (x.ShowDialog(FindForm()) != DialogResult.OK) return;
-            HopThoai.ThongBao(FindForm(), "Đã nạp " + Fmt.Tien(soTien) + ". Số dư mới: " + Fmt.Tien(kq.D("balance")) +
+            HopThoai.ThongBao(FindForm(), "Đã nạp " + Fmt.Tien(soTien) + ". Số dư mới: " + Fmt.Tien(kq.D("balance") * 1000) +
                 (kq.B("macValid") ? "\nBiên nhận có chữ ký của chip: hợp lệ." : ""), "Nạp ví thành công");
             await LamMoiAsync();
         }
@@ -253,7 +256,7 @@ namespace QuanTriQLPT.Pages
                 string Khop(string k) => r[k] == null ? "—" : r.B(k) ? "Khớp server" : "KHÔNG khớp server";
                 using var w = new CuaSoChiTiet("Dữ liệu trên chip – " + r.S("cardUid"), 720, 600);
                 w.Muc("Đối chiếu", new[] { ("Tổng thể", Khop("matchesServer")), ("Thông tin", Khop("infoMatchesServer")), ("Ảnh", Khop("photoMatchesServer")),
-                    ("Lượt nhập PIN còn lại", r.S("pinTriesRemaining")), ("Số dư ví", Fmt.Tien(r.D("balance"))) });
+                    ("Lượt nhập PIN còn lại", r.S("pinTriesRemaining")), ("Số dư ví", Fmt.Tien(r.D("balance") * 1000)) });
                 w.Muc("Thông tin trong chip", new[] { ("Chủ thẻ", r.S("holderName")), ("Ngày sinh", r.S("dateOfBirth")), ("CCCD", r.S("identityNumber")),
                     ("Điện thoại", r.S("phoneNumber")), ("Quê quán", r.S("hometown")), ("Phòng", r.S("roomNumber") + " · " + r.S("propertyName")),
                     ("Tủ bưu kiện", r.S("lockerNumbers")), ("Cấp / hết hạn", r.S("issuedDate") + " → " + r.S("expiryDate")) });

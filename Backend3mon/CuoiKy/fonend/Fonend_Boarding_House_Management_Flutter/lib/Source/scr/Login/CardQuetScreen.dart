@@ -17,6 +17,9 @@ class CardQuetScreen extends StatefulWidget {
 
 class _CardQuetScreenState extends State<CardQuetScreen> {
   final _moneyFmt = NumberFormat.currency(locale: 'vi_VN', symbol: 'đ');
+  // Chip lưu tiền theo đơn vị 1.000đ (như app người thuê và máy quẹt C#). Trước đây cây hiện thẳng số đơn vị
+  // thành "15.000 đ" trong khi app người thuê hiện "15.000.000đ" cho cùng một thẻ.
+  String _tien(int donVi) => _moneyFmt.format(donVi * 1000);
   final TextEditingController _pinCtrl = TextEditingController();
 
   bool _loading = false;
@@ -189,10 +192,10 @@ class _CardQuetScreenState extends State<CardQuetScreen> {
   }
 
   /// Thanh toán dịch vụ bằng ví trên thẻ (OTP + PIN + MAC).
-  static const int _gioiHanGiaoDich = 30000; // = CardOtpService.MAX_AMOUNT phía server
+  static const int _gioiHanGiaoDich = 30000; // = CardOtpService.MAX_AMOUNT phía server (đơn vị 1.000đ = 30 triệu)
 
   Future<void> _onOpenPaymentDialog() async {
-    final amountCtrl = TextEditingController(text: '5000');
+    final amountCtrl = TextEditingController(text: '50000');
     final descCtrl = TextEditingController(text: 'Thanh toán giặt sấy');
     String? loi;
 
@@ -200,11 +203,13 @@ class _CardQuetScreenState extends State<CardQuetScreen> {
     // nên vẫn gửi OTP về điện thoại người thuê cho một giao dịch chắc chắn thất bại).
     String? kiemTra() {
       final t = amountCtrl.text.trim();
-      final v = int.tryParse(t);
+      final vnd = int.tryParse(t);
       if (t.isEmpty) return 'Nhập số tiền';
-      if (v == null || v <= 0) return 'Số tiền phải là số nguyên dương';
-      if (v > _gioiHanGiaoDich) return 'Tối đa ${_moneyFmt.format(_gioiHanGiaoDich)} mỗi giao dịch';
-      if (v > _balance) return 'Số dư không đủ (còn ${_moneyFmt.format(_balance)})';
+      if (vnd == null || vnd <= 0) return 'Số tiền phải là số nguyên dương';
+      if (vnd % 1000 != 0) return 'Số tiền phải tròn nghìn (VD 50000)';
+      final v = vnd ~/ 1000;
+      if (v > _gioiHanGiaoDich) return 'Tối đa ${_tien(_gioiHanGiaoDich)} mỗi giao dịch';
+      if (v > _balance) return 'Số dư không đủ (còn ${_tien(_balance)})';
       if (descCtrl.text.trim().isEmpty) return 'Nhập nội dung dịch vụ';
       return null;
     }
@@ -216,16 +221,16 @@ class _CardQuetScreenState extends State<CardQuetScreen> {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text('Số dư hiện tại: ${_moneyFmt.format(_balance)}',
+            Text('Số dư hiện tại: ${_tien(_balance)}',
                 style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.green)),
             const SizedBox(height: 12),
             TextField(
               controller: amountCtrl,
               keyboardType: TextInputType.number,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(6)],
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(8)],
               onChanged: (_) => setD(() => loi = null),
               decoration: InputDecoration(
-                labelText: 'Số tiền cần thanh toán',
+                labelText: 'Số tiền cần thanh toán (tròn nghìn)',
                 suffixText: 'đ',
                 errorText: loi,
                 border: const OutlineInputBorder(),
@@ -234,7 +239,7 @@ class _CardQuetScreenState extends State<CardQuetScreen> {
             const SizedBox(height: 10),
             Wrap(
               spacing: 6,
-              children: [2000, 5000, 10000, 20000].map((v) {
+              children: [20000, 50000, 100000, 200000].map((v) {
                 return ActionChip(
                   label: Text(_moneyFmt.format(v)),
                   onPressed: () => setD(() { amountCtrl.text = v.toString(); loi = null; }),
@@ -267,7 +272,7 @@ class _CardQuetScreenState extends State<CardQuetScreen> {
     );
 
     if (confirmed != true || !mounted) return;
-    final amount = int.parse(amountCtrl.text.trim());
+    final amount = int.parse(amountCtrl.text.trim()) ~/ 1000; // gửi server/chip theo đơn vị 1.000đ
 
     setState(() => _loading = true);
     WalletOtpTicket ticket;
@@ -343,7 +348,7 @@ class _CardQuetScreenState extends State<CardQuetScreen> {
       setState(() => _balance = result.balance);
       _toast(
         result.macValid
-            ? 'Thanh toán thành công! Số dư mới: ${_moneyFmt.format(result.balance)}'
+            ? 'Thanh toán thành công! Số dư mới: ${_tien(result.balance)}'
             : 'Cảnh báo: Chữ ký biên lai từ chip không hợp lệ!',
         error: !result.macValid,
       );
@@ -660,7 +665,7 @@ class _CardQuetScreenState extends State<CardQuetScreen> {
                 children: [
                   const Text('Số dư ví trên chip:', style: TextStyle(color: Colors.white70)),
                   Text(
-                    _moneyFmt.format(_balance),
+                    _tien(_balance),
                     style: const TextStyle(
                       color: Colors.amberAccent,
                       fontSize: 20,

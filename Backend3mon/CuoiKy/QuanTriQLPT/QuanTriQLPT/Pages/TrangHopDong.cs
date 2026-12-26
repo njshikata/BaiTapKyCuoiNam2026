@@ -191,7 +191,7 @@ namespace QuanTriQLPT.Pages
             Dong(g2, "CCCD", d.S("tenantIdentity"));
             Dong(g2, "Tài khoản", s.S("tenantStatus") == "BLOCKED" ? "Đang bị khóa" : "Hoạt động", s.S("tenantStatus") == "BLOCKED" ? Theme.Loi : Theme.Thanh);
             var g3 = Nhom("Thẻ · tủ đồ · người ở ghép");
-            foreach (var c in d.A("cards").Items()) Dong(g3, "Thẻ " + c.S("maskedUid"), TenTrangThaiThe(c.S("status")) + (c.LN("lastKnownBalance") is long bl ? " · số dư " + Fmt.Tien(bl) : ""));
+            foreach (var c in d.A("cards").Items()) Dong(g3, "Thẻ " + c.S("maskedUid"), TenTrangThaiThe(c.S("status")) + (c.LN("lastKnownBalance") is long bl ? " · số dư " + Fmt.Tien(bl * 1000) : ""));
             if (d.A("cards").Count == 0) Dong(g3, "Thẻ", "Chưa cấp thẻ");
             Dong(g3, "Tủ bưu kiện", string.Join(", ", d.A("lockers").Items().Select(x => x.ToString())));
             Dong(g3, "Người ở ghép", string.Join(", ", d.A("roommates").Items().Select(r => r.S("fullName") + (r.S("status") == "MOVED_OUT" ? " (đã đi)" : ""))));
