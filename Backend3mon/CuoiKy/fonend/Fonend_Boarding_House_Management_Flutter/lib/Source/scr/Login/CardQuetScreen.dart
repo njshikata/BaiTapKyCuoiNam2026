@@ -312,6 +312,8 @@ class _CardQuetScreenState extends State<CardQuetScreen> {
       appBar: AppBar(
         backgroundColor: const Color(0xFF1E293B),
         foregroundColor: Colors.white,
+        // titleTextStyle của theme (chữ tối) đè foregroundColor -> tiêu đề gần như vô hình trên nền tối
+        titleTextStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: Colors.white),
         title: const Text('TRẠM HIỂN THỊ & XÁC NHẬN THẺ'),
         actions: [
           if (_scanned != null)
@@ -511,6 +513,13 @@ class _CardQuetScreenState extends State<CardQuetScreen> {
   }
 
   // Màn hình 3: Hiển thị thông tin giải mã từ chip + Bảng điều khiển thao tác
+  /// "2027-12-27" -> "27/12/2027" cho khớp định dạng ngày trên chip.
+  static String _ngayVN(Object? v) {
+    final d = v == null ? null : DateTime.tryParse(v.toString());
+    if (d == null) return v?.toString() ?? '---';
+    return '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+  }
+
   Widget _buildVerifiedDashboard() {
     final info = _chipInfo!;
     final Uint8List? photo = info.photoBytes;
@@ -566,7 +575,7 @@ class _CardQuetScreenState extends State<CardQuetScreen> {
                           style: const TextStyle(color: Colors.white70, fontSize: 12),
                         ),
                         Text(
-                          'Hạn thẻ: ${info.expiryDate ?? '---'}',
+                          'Hạn thẻ: ${_ngayVN(info.expiryDate)}',
                           style: const TextStyle(color: Colors.white70, fontSize: 12),
                         ),
                       ],

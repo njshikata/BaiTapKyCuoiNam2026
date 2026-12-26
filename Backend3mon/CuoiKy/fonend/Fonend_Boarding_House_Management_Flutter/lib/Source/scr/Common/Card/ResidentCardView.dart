@@ -312,7 +312,8 @@ class CardHistoryScreen<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(backgroundColor: Colors.green, foregroundColor: Colors.white, title: Text(title)),
+        appBar: AppBar(backgroundColor: Colors.green, foregroundColor: Colors.white,
+            titleTextStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: Colors.white), title: Text(title)),
         body: PagedListView<T>(
           fetch: fetch,
           emptyText: emptyText,
