@@ -25,4 +25,11 @@ public final class GioiHan {
     /** Tạo phòng hàng loạt: tối đa số tầng, số phòng mỗi tầng (số phòng dạng tầng + 2 chữ số). */
     public static final int SO_TANG_TOI_DA = 50;
     public static final int PHONG_MOI_TANG_TOI_DA = 50;
+
+    /** Đơn giá điện (đ/kWh) và nước (đ/m³) tối đa, khớp form QuanTriQLPT. */
+    public static final String GIA_DIEN_TOI_DA = "100000";
+    public static final String GIA_NUOC_TOI_DA = "1000000";
+
+    /** Chỉ số công tơ tối đa (8 chữ số). */
+    public static final int CHI_SO_TOI_DA = 99_999_999;
 }

@@ -68,9 +68,13 @@ public class ServiceRoomService {
     }
 
     public void createCatalogService(ServiceRoomDTO.CreateCatalogRequest request) {
+        String ten = request.getName().trim().replaceAll("\\s+", " ");
+        if (serviceRepository.existsByNameIgnoreCase(ten)) {
+            throw new RuntimeException("Dịch vụ \"" + ten + "\" đã có trong danh mục!");
+        }
         Service newService = Service.builder()
-                .name(request.getName())
-                .unit(request.getUnit())
+                .name(ten)
+                .unit(request.getUnit().trim())
                 .defaultPrice(request.getDefaultPrice())
                 .createdAt(LocalDateTime.now())
                 .build();
@@ -309,6 +313,11 @@ public class ServiceRoomService {
     @Transactional
     public void updateCustomPrice(Long roomServiceId, BigDecimal newCustomPrice) {
         RoomService rs = soHuu.dichVuPhongCuaToi(roomServiceId);
+        // Tham số query không qua @Valid: trước đây nhận giá âm, giá lẻ, giá 10^20
+        if (newCustomPrice != null && (newCustomPrice.signum() < 0 || newCustomPrice.stripTrailingZeros().scale() > 0
+                || newCustomPrice.compareTo(new BigDecimal(com.example.QLPT.Config.GioiHan.TIEN_TOI_DA)) > 0)) {
+            throw new RuntimeException("Giá dịch vụ phải là số đồng chẵn từ 0 đến 1 tỷ!");
+        }
         rs.setCustomPrice(newCustomPrice);
         roomServiceRepository.save(rs);
 
@@ -332,6 +341,7 @@ public class ServiceRoomService {
     public ServiceRoomDTO.UtilityReadingResponse recordUtility(Long roomId, ServiceRoomDTO.RecordUtilityRequest request, MultipartFile meterImage) {
         Room room = soHuu.phongCuaToi(roomId);
 
+        kiemTraChotSo(request, meterImage);
         boolean isAlreadyBilled = utilityReadingRepository.existsByRoomIdAndBillingCycleIgnoreCase(roomId, request.getBillingCycle());
 
         if (isAlreadyBilled) {
@@ -478,6 +488,41 @@ public class ServiceRoomService {
         BigDecimal dg = donGia == null ? BigDecimal.ZERO : donGia;
         return InvoiceDetail.builder().category(loai).description(moTa).quantity(soLuong).unitPrice(dg)
                 .unit(donVi).amount(dg.multiply(soLuong)).build();
+    }
+
+    /**
+     * Kiểm tra nghiệp vụ khi chốt số (annotation chỉ chặn định dạng). Trước đây nhận kỳ "01-0001", "01-9999",
+     * ngày chốt năm 2030, hạn thanh toán trước ngày chốt, và file bất kỳ (HTML) làm "ảnh công tơ".
+     */
+    private void kiemTraChotSo(ServiceRoomDTO.RecordUtilityRequest r, MultipartFile anh) {
+        java.time.YearMonth ky = java.time.YearMonth.parse(r.getBillingCycle(), java.time.format.DateTimeFormatter.ofPattern("MM-yyyy"));
+        java.time.YearMonth nay = java.time.YearMonth.now();
+        if (ky.isAfter(nay.plusMonths(1)) || ky.isBefore(nay.minusMonths(24))) {
+            throw new RuntimeException("Kỳ hóa đơn chỉ được từ " + nay.minusMonths(24).format(java.time.format.DateTimeFormatter.ofPattern("MM-yyyy"))
+                    + " đến " + nay.plusMonths(1).format(java.time.format.DateTimeFormatter.ofPattern("MM-yyyy")) + "!");
+        }
+        LocalDate ngayChot = r.getReadingDate() != null ? r.getReadingDate() : LocalDate.now();
+        if (ngayChot.isAfter(LocalDate.now())) throw new RuntimeException("Ngày chốt số không được ở tương lai!");
+        if (ngayChot.isBefore(LocalDate.now().minusYears(2))) throw new RuntimeException("Ngày chốt số quá xa trong quá khứ!");
+        if (r.getDueDate() != null && (r.getDueDate().isBefore(ngayChot) || r.getDueDate().isAfter(ngayChot.plusDays(90)))) {
+            throw new RuntimeException("Hạn thanh toán phải từ ngày chốt số đến tối đa 90 ngày sau!");
+        }
+        if (anh != null && !anh.isEmpty() && !laAnh(anh)) {
+            throw new RuntimeException("Ảnh công tơ phải là file ảnh JPG, PNG hoặc WEBP!");
+        }
+    }
+
+    /** Kiểm tra chữ ký đầu file (không tin Content-Type do client gửi). */
+    private static boolean laAnh(MultipartFile f) {
+        try (java.io.InputStream in = f.getInputStream()) {
+            byte[] h = in.readNBytes(12);
+            if (h.length >= 3 && (h[0] & 0xFF) == 0xFF && (h[1] & 0xFF) == 0xD8 && (h[2] & 0xFF) == 0xFF) return true; // JPEG
+            if (h.length >= 8 && (h[0] & 0xFF) == 0x89 && h[1] == 'P' && h[2] == 'N' && h[3] == 'G') return true;       // PNG
+            return h.length >= 12 && h[0] == 'R' && h[1] == 'I' && h[2] == 'F' && h[3] == 'F'
+                    && h[8] == 'W' && h[9] == 'E' && h[10] == 'B' && h[11] == 'P';                                         // WEBP
+        } catch (java.io.IOException e) {
+            return false;
+        }
     }
 
     private BigDecimal updateAndGetPrice(List<RoomService> services, String serviceName, BigDecimal newPrice) {

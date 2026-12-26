@@ -20,9 +20,34 @@ public class ApiExceptionHandler {
         return ResponseEntity.badRequest().body("Dữ liệu gửi lên không đúng định dạng");
     }
 
+    /** Thiếu phần multipart / tham số bắt buộc: trước đây trả thông báo tiếng Anh của Spring ("Required part 'image' is not present."). */
+    @ExceptionHandler(org.springframework.web.multipart.support.MissingServletRequestPartException.class)
+    public ResponseEntity<String> missingPart(org.springframework.web.multipart.support.MissingServletRequestPartException error) {
+        String ten = error.getRequestPartName();
+        return ResponseEntity.badRequest().body("image".equals(ten) ? "Bắt buộc phải tải lên ảnh công tơ minh chứng!"
+                : "Thiếu dữ liệu bắt buộc: " + nhan(ten));
+    }
+    @ExceptionHandler(org.springframework.web.bind.MissingServletRequestParameterException.class)
+    public ResponseEntity<String> missingParam(org.springframework.web.bind.MissingServletRequestParameterException error) {
+        return ResponseEntity.badRequest().body("Thiếu tham số bắt buộc: " + nhan(error.getParameterName()));
+    }
+    @ExceptionHandler(org.springframework.web.method.annotation.MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<String> typeMismatch(org.springframework.web.method.annotation.MethodArgumentTypeMismatchException error) {
+        return ResponseEntity.badRequest().body("Giá trị không hợp lệ: " + nhan(error.getName()));
+    }
+
     @ExceptionHandler(DataAccessException.class)
     public ResponseEntity<String> database(DataAccessException error) {
         return ResponseEntity.status(409).body(ApiErrors.message(error));
+    }
+    /**
+     * Lỗi nghiệp vụ (service ném {@code new RuntimeException("thông báo")}) ở endpoint không tự bắt lỗi:
+     * trước đây thành 500 Internal Server Error (VD tạo dịch vụ trùng tên). Lớp con (NPE, AccessDenied…) giữ xử lý mặc định.
+     */
+    @ExceptionHandler(RuntimeException.class)
+    public ResponseEntity<String> business(RuntimeException error) {
+        if (error.getClass() != RuntimeException.class) throw error;
+        return ResponseEntity.badRequest().body(ApiErrors.message(error));
     }
     @ExceptionHandler(IllegalArgumentException.class)
     public ResponseEntity<String> invalidArgument(IllegalArgumentException error) {
@@ -53,6 +78,12 @@ public class ApiExceptionHandler {
             java.util.Map.entry("serviceName", "Tên dịch vụ"), java.util.Map.entry("unit", "Đơn vị"),
             java.util.Map.entry("defaultPrice", "Giá mặc định"), java.util.Map.entry("price", "Đơn giá"),
             java.util.Map.entry("electricUsage", "Số điện"), java.util.Map.entry("waterUsage", "Số nước"),
+            java.util.Map.entry("customPrice", "Giá riêng"), java.util.Map.entry("serviceId", "Dịch vụ"),
+            java.util.Map.entry("billingCycle", "Kỳ hóa đơn"), java.util.Map.entry("newRoomPrice", "Giá phòng mới"),
+            java.util.Map.entry("newElecPrice", "Giá điện mới"), java.util.Map.entry("newWaterPrice", "Giá nước mới"),
+            java.util.Map.entry("oldElectricity", "Số điện cũ"), java.util.Map.entry("newElectricity", "Số điện mới"),
+            java.util.Map.entry("oldWater", "Số nước cũ"), java.util.Map.entry("newWater", "Số nước mới"),
+            java.util.Map.entry("newMonthlyRent", "Tiền thuê mới"), java.util.Map.entry("depositDeduction", "Khấu trừ cọc"),
             java.util.Map.entry("captchaCode", "Mã xác nhận"), java.util.Map.entry("photoBase64", "Ảnh chân dung"));
 
     static String nhan(String field) {
