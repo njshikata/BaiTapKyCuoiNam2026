@@ -1,0 +1,11 @@
+# Nhật ký kiểm thử
+
+Kiểm thử toàn hệ thống (hộp trắng + hộp đen, UI/UX, kiểm tra dữ liệu đầu vào), bắt đầu tối 27/12/2026.
+Môi trường: Ubuntu, JDK 21 (backend), JDK 11 + Gradle 6.6 (JavaCard), PostgreSQL 17 (Docker), Flutter web + Chrome (Playwright).
+Phần C# WinForms (MayQuetThe, QuanTriQLPT) chỉ chạy được trên Windows: rà code, gọi API thay thế giao diện.
+
+Mỗi lỗi sửa trong một commit riêng; cột "Commit" ghi mã commit.
+
+| # | Phần | Lỗi | Cách phát hiện | Sửa | Commit |
+|---|---|---|---|---|---|
+| 1 | Build | `mvnw`, `gradlew` thiếu quyền chạy (mode 644) – trên Linux/macOS báo `Permission denied` | Cài đặt | Đặt mode 755 trong git | (commit này) |
