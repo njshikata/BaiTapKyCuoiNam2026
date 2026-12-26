@@ -205,6 +205,16 @@ public class SmartCardService {
                     + " chưa có ngày sinh. Hãy cập nhật ở mục Quản lý người dùng trước khi cấp thẻ");
         }
 
+        // Kiểm dữ liệu sẽ ghi lên chip TRƯỚC khi động vào đầu đọc
+        {
+            String ten = blankToNull(req.getHolderName()) != null ? req.getHolderName().trim() : tenant.getFullName();
+            LocalDate ns = req.getDateOfBirth() != null ? req.getDateOfBirth() : profileDob;
+            LocalDate cap = req.getIssuedDate() != null ? req.getIssuedDate() : LocalDate.now();
+            LocalDate han = req.getExpiryDate() != null ? req.getExpiryDate()
+                    : (contract.getEndDate() != null ? contract.getEndDate() : cap.plusYears(1));
+            kiemThongTinThe(ten, ns, cap, han);
+        }
+
         // 1. Chọn thẻ trong đầu đọc + xác thực/gán ID thẻ chuẩn không trùng lặp (HHmmssddMMyyyy-QLPT-FP8-ENT8)
         JsonNode pk = usableCardInReader();
         String mod = pk.path("modulusHex").asText(), exp = pk.path("exponentHex").asText();
@@ -281,12 +291,15 @@ public class SmartCardService {
         SmartCard c = owned(id);
         requireUsable(c);
         requireTenantPin(c, req == null ? null : req.getPin()); // người thuê phải nhập PIN (chip kiểm)
-        if (blankToNull(req.getHolderName()) != null) c.setHolderName(req.getHolderName().trim());
-        if (req.getDateOfBirth() != null) c.setDateOfBirth(req.getDateOfBirth());
-        if (req.getExpiryDate() != null) {
-            if (req.getExpiryDate().isBefore(c.getIssuedDate())) throw new IllegalArgumentException("Hạn sử dụng phải sau ngày đăng ký");
-            c.setExpiryDate(req.getExpiryDate());
-        }
+        // Trước đây: tên rỗng bị bỏ qua mà vẫn báo thành công; tên "<b>x</b>", ngày sinh 2030, hạn thẻ năm 2100 được ghi lên chip
+        String ten = req.getHolderName() == null ? c.getHolderName() : req.getHolderName().trim().replaceAll("\\s+", " ");
+        LocalDate ns = req.getDateOfBirth() != null ? req.getDateOfBirth() : c.getDateOfBirth();
+        LocalDate han = req.getExpiryDate() != null ? req.getExpiryDate() : c.getExpiryDate();
+        kiemThongTinThe(ten, ns, c.getIssuedDate(), han);
+        if (req.getExpiryDate() != null && han.isBefore(LocalDate.now())) throw new IllegalArgumentException("Hạn sử dụng không được ở quá khứ");
+        c.setHolderName(ten);
+        c.setDateOfBirth(ns);
+        c.setExpiryDate(han);
         c.setRoomNumber(c.getRoom().getRoomNumber());
         writeInfoToChip(c.getCardUid(), infoOf(c));
         c.setInfoVersion(nz(c.getInfoVersion()) + 1);
@@ -302,6 +315,20 @@ public class SmartCardService {
         c.setChipPhotoHash(writeImageToChip(c.getCardUid(), storage.compressForCard(image)));
         storePhoto(c, image);
         return SmartCardMapper.toDetailAn(c);
+    }
+
+    /** Dữ liệu ghi lên chip: họ tên chỉ chữ (≤100), 15–100 tuổi, ngày cấp không ở tương lai, hạn trong 10 năm. */
+    static void kiemThongTinThe(String ten, LocalDate ns, LocalDate cap, LocalDate han) {
+        if (ten == null || ten.isBlank()) throw new IllegalArgumentException("Thiếu họ tên chủ thẻ");
+        if (ten.length() > 100 || !ten.matches(com.example.QLPT.Config.GioiHan.MAU_HO_TEN))
+            throw new IllegalArgumentException("Họ tên chủ thẻ chỉ gồm chữ cái và khoảng trắng (tối đa 100 ký tự)");
+        if (ns != null && !new com.example.QLPT.Config.NgaySinh.KiemTra().isValid(ns, null))
+            throw new IllegalArgumentException("Ngày sinh không hợp lệ: người thuê phải từ 15 đến 100 tuổi");
+        if (cap != null && cap.isAfter(LocalDate.now())) throw new IllegalArgumentException("Ngày cấp thẻ không được ở tương lai");
+        if (cap != null && han != null) {
+            if (!han.isAfter(cap)) throw new IllegalArgumentException("Hạn sử dụng phải sau ngày đăng ký");
+            if (han.isAfter(cap.plusYears(10))) throw new IllegalArgumentException("Hạn sử dụng thẻ tối đa 10 năm kể từ ngày cấp");
+        }
     }
 
     // ============================ ĐỒNG BỘ HỒ SƠ NGƯỜI THUÊ -> CHIP ============================
