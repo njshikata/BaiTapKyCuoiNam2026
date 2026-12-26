@@ -11,7 +11,9 @@ public class LandlordManageDTOs {
     // 1. DTO Thêm Khu trọ
     @Data
     public static class CreatePropertyDTO {
+        // "[DEMO] …" dành cho dữ liệu demo: nút xóa demo xóa mọi khu có tiền tố này (kèm hợp đồng, hóa đơn, thẻ)
         @NotBlank @Size(max = 255)
+        @Pattern(regexp = "^(?i)(?!\\s*\\[DEMO\\]).*$", message = "không được bắt đầu bằng [DEMO] (dành cho dữ liệu demo)")
         private String name;
         @NotBlank @Size(max = 255)
         private String address;
