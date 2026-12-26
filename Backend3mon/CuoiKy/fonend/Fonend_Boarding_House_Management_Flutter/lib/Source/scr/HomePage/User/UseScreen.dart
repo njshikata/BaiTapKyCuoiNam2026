@@ -347,6 +347,9 @@ class _UserScreenState extends State<UserScreen> {
 
   // ================= UI BOTTOM SHEET: LỊCH SỬ HÓA ĐƠN =================
   void _showInvoiceHistory() {
+    // Tạo Future MỘT lần: trước đây gọi API ngay trong builder -> mỗi lần bottom sheet dựng lại (MediaQuery/thanh trạng thái
+    // đổi…) lại tải lại danh sách, hóa đơn đang mở rộng tự thu gọn sau vài giây.
+    final hoaDon = UserAPI.getMyInvoices();
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -359,7 +362,7 @@ class _UserScreenState extends State<UserScreen> {
             borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
           ),
           child: FutureBuilder<List<MyInvoiceResponse>>(
-            future: UserAPI.getMyInvoices(),
+            future: hoaDon,
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) {
                 return const Center(child: CircularProgressIndicator(color: Colors.green));
