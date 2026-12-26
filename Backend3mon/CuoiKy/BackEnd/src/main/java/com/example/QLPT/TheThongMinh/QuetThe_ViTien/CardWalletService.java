@@ -136,6 +136,8 @@ public class CardWalletService {
                 nonceHex, ins(type), amount, newBalance, txCounter, signature);
         if (macValid) {
             card.setLastKnownBalance(newBalance);
+            // "Dùng lần cuối" trước đây chỉ tính lần ra vào; thanh toán / nạp ví bằng thẻ cũng là dùng thẻ
+            card.setLastSeenAt(java.time.LocalDateTime.now());
         }
         CardTransaction tx = txRepository.save(CardTransaction.builder()
                 .card(card).tenantId(card.getTenant().getId()).type(type).amount(amount).balanceAfter(newBalance)

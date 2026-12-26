@@ -622,6 +622,7 @@ public class MayQuetService {
                 .performedBy("Máy quẹt " + terminalId + " (offline)").build());
         if (!hopLe) return "Biên lai HĐ #" + invoiceId + " của thẻ " + c.getCardUid() + " có chữ ký chip SAI – không gạch nợ";
         c.setLastKnownBalance(balance);
+        c.setLastSeenAt(java.time.LocalDateTime.now());
         if (inv == null || !CHUA_TRA.contains(inv.getStatus())) {
             return "HĐ #" + invoiceId + " đã được trả trước đó – thẻ " + c.getCardUid() + " bị trừ " + amount * 1000L + "đ, cần hoàn tiền";
         }
