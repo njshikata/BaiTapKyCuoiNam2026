@@ -21,7 +21,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 
 /** Uses a unique PostgreSQL schema, never the application's public tables. */
-@SpringBootTest(properties = "app.captcha.enabled=false") // captcha ảnh do người đọc; test tắt kiểm tra (vẫn phải gửi đủ trường)
+@SpringBootTest(properties = {"app.captcha.enabled=false", "app.sepay.webhook-key=khoa-test"}) // captcha ảnh do người đọc; test tắt kiểm tra (vẫn phải gửi đủ trường)
 @AutoConfigureMockMvc
 class QlptApplicationTests {
     /**
@@ -109,6 +109,11 @@ class QlptApplicationTests {
         var response = mvc.perform(request).andExpect(status().is2xxSuccessful()).andReturn().getResponse().getContentAsString();
         return response.startsWith("{") || response.startsWith("[") ? json.readTree(response) : json.getNodeFactory().textNode(response);
     }
+    /** Webhook SePay kèm khóa API (thiếu khóa => 401). */
+    void webhook(Object body) throws Exception {
+        mvc.perform(post("/api/pay/sepay-webhook").header("Authorization", "Apikey khoa-test")
+                .contentType("application/json").content(json.writeValueAsBytes(body))).andExpect(status().isOk());
+    }
     long property() throws Exception {
         call("POST", "/api/landlord/manage/properties", Map.of("name", "Test house", "address", "Test address", "billingDay", 1, "paymentDeadlineDay", 10), landlord, "LANDLORD");
         return properties.findByLandlordIdAndDeletedAtIsNull(users.findByEmail(landlord).orElseThrow().getId()).getFirst().getId();
@@ -159,7 +164,7 @@ class QlptApplicationTests {
         call("GET", "/api/landlord/room-services/catalog", null, landlord, "LANDLORD");
         call("GET", "/api/landlord/room-services/room/" + r, null, landlord, "LANDLORD");
         var data = new MockMultipartFile("data", "data.json", "application/json", json.writeValueAsBytes(Map.of("billingCycle", "01-2026", "oldElectricity", 0, "newElectricity", 10, "oldWater", 0, "newWater", 2)));
-        var image = new MockMultipartFile("image", "meter.jpg", "image/jpeg", new byte[]{1,2,3});
+        var image = new MockMultipartFile("image", "meter.jpg", "image/jpeg", new byte[]{(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 0, 0x10}); // đầu file JPEG (server kiểm chữ ký file)
         var result = mvc.perform(multipart("/api/landlord/room-services/room/" + r + "/record-utility").file(data).file(image).with(user(landlord).roles("LANDLORD"))).andExpect(status().isOk()).andReturn();
         String imageUrl = json.readTree(result.getResponse().getContentAsString()).get("meterImageUrl").asText();
         try {
@@ -257,10 +262,10 @@ class QlptApplicationTests {
         User tenant = users.saveAndFlush(User.builder().email(UUID.randomUUID() + "@test.test").password("unused").role(Enum.Role.TENANT).status(Enum.UserStatus.ACTIVE).build());
         call("POST", "/api/landlord/properties/rooms/" + r + "/assign-tenant", Map.of("tenantId", tenant.getId()), landlord, "LANDLORD");
         var invoice = invoices.saveAndFlush(com.example.QLPT.Enity.Invoice.builder().contract(contracts.findByRoomIdAndStatus(r, Enum.ContractStatus.ACTIVE).orElseThrow()).totalAmount(new java.math.BigDecimal("1000000")).status(Enum.InvoiceStatus.UNPAID).paymentCode("HD123ABC").billingCycle("02-2026").build());
-        call("POST", "/api/pay/sepay-webhook", Map.of("transferAmount", 100, "content", "HD123ABC"), null, null);
+        webhook(Map.of("transferAmount", 100, "content", "HD123ABC"));
         assertThat(invoices.findById(invoice.getId()).orElseThrow().getStatus()).isEqualTo(Enum.InvoiceStatus.UNPAID);
-        call("POST", "/api/pay/sepay-webhook", Map.of("transferAmount", 1000000, "content", "HD123ABC"), null, null);
-        call("POST", "/api/pay/sepay-webhook", Map.of("transferAmount", 1000000, "content", "HD123ABC"), null, null);
+        webhook(Map.of("transferAmount", 1000000, "content", "HD123ABC"));
+        webhook(Map.of("transferAmount", 1000000, "content", "HD123ABC"));
         assertThat(invoices.findById(invoice.getId()).orElseThrow().getStatus()).isEqualTo(Enum.InvoiceStatus.PAID);
     }
     @org.junit.jupiter.params.ParameterizedTest
