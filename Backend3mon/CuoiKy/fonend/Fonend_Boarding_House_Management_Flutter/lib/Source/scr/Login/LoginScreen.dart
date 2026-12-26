@@ -4,6 +4,7 @@ import 'package:qlpt_frontend/Source/scr/HomePage/User/UseScreen.dart';
 import 'package:qlpt_frontend/Source/scr/Login/CardQuetScreen.dart';
 import 'package:qlpt_frontend/Source/scr/Login/RegisterScreen.dart';
 import 'package:qlpt_frontend/Source/ui/AppTheme.dart';
+import '../../api/AppApi.dart';
 import '../../api/Login/LoginAPI.dart';
 import '../../security/Security.dart';
 
@@ -65,6 +66,7 @@ class _LoginScreenState extends State<LoginScreen> {
     }
     final role = await Security.getRole();
     if (!mounted) return;
+    AppApi.lyDoDangXuat = null;
     if (role == "TENANT") {
       Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const UserScreen()));
       return;
@@ -150,6 +152,22 @@ class _LoginScreenState extends State<LoginScreen> {
         const Text("Đăng nhập", style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: AppColors.text)),
         const SizedBox(height: 4),
         const Text("Dùng tài khoản chủ trọ hoặc người thuê", style: TextStyle(color: AppColors.muted)),
+        if (AppApi.lyDoDangXuat != null) ...[
+          const SizedBox(height: 16),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.red.shade50,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: Colors.red.shade200),
+            ),
+            child: Row(children: [
+              Icon(Icons.lock_outline, color: Colors.red.shade700),
+              const SizedBox(width: 10),
+              Expanded(child: Text(AppApi.lyDoDangXuat!, style: TextStyle(color: Colors.red.shade800))),
+            ]),
+          ),
+        ],
         const SizedBox(height: 24),
         TextField(
           controller: _email,

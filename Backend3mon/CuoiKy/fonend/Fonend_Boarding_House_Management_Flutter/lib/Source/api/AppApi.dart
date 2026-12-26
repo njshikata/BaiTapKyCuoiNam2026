@@ -29,6 +29,10 @@ class AppApi {
   /// Gọi khi tài khoản bị khóa: được gán ở main (điều hướng về đăng nhập).
   static bool _handlingLock = false;
 
+  /// Lý do bị đăng xuất giữa chừng (tài khoản bị khóa / hết phiên) – màn đăng nhập hiện cố định đến lần đăng nhập sau.
+  /// Trước đây chỉ có SnackBar, bị màn đăng nhập mới che mất sau chưa tới 1,5 giây nên người dùng không biết vì sao bị đẩy ra.
+  static String? lyDoDangXuat;
+
   static Future<dynamic> get(String path, {bool auth = true}) => _send('GET', path, auth: auth);
   static Future<dynamic> post(String path, [Object? body]) => _send('POST', path, body: body ?? const {});
   static Future<dynamic> put(String path, Object body) => _send('PUT', path, body: body);
@@ -99,6 +103,7 @@ class AppApi {
     _handlingLock = true;
     try {
       await Security.logout();
+      lyDoDangXuat = locked ? message : 'Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại';
       final nav = PerfMonitor.navigatorKey.currentState;
       final ctx = PerfMonitor.navigatorKey.currentContext;
       if (nav != null) {
