@@ -8,4 +8,5 @@ Mỗi lỗi sửa trong một commit riêng; cột "Commit" ghi mã commit.
 
 | # | Phần | Lỗi | Cách phát hiện | Sửa | Commit |
 |---|---|---|---|---|---|
-| 1 | Build | `mvnw`, `gradlew` thiếu quyền chạy (mode 644) – trên Linux/macOS báo `Permission denied` | Cài đặt | Đặt mode 755 trong git | (commit này) |
+| 1 | Build | `mvnw`, `gradlew` thiếu quyền chạy (mode 644) – trên Linux/macOS báo `Permission denied` | Cài đặt | Đặt mode 755 trong git | 622c801 |
+| 2 | Flutter | Không biên dịch được ngoài Windows: `UseScreen.dart` import `User/Pay/PayAPI.dart` nhưng file là `User/pay/PayApi.dart` (Windows không phân biệt hoa/thường) | `flutter analyze`: 4 lỗi `uri_does_not_exist` | Sửa đường dẫn import | (commit này) |
