@@ -50,6 +50,9 @@ public class ContractService {
     private final FcmNotificationService fcm;
     private final AuditService audit;
 
+    @jakarta.persistence.PersistenceContext
+    private jakarta.persistence.EntityManager em;
+
     private static final SecureRandom RANDOM = new SecureRandom();
     public static final int EXPIRING_DAYS = 30;
 
@@ -122,6 +125,9 @@ public class ContractService {
     public ContractDTO.Detail create(ContractDTO.CreateRequest req) {
         User me = soHuu.nguoiDangNhap();
         Room room = soHuu.phongCuaToi(req.getRoomId());
+        // Khóa ghi dòng phòng (SELECT … FOR UPDATE) rồi đọc lại trạng thái: 2 yêu cầu ký cùng lúc phải xếp hàng.
+        // Trước đây 10 yêu cầu đồng thời tạo được 10 hợp đồng ACTIVE cho cùng 1 phòng (kiểm thử tranh chấp 27/12/2026).
+        em.refresh(room, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
         if (room.getStatus() != Enum.RoomStatus.AVAILABLE) {
             throw new IllegalArgumentException("Phòng " + room.getRoomNumber() + " hiện không trống!");
         }
@@ -132,6 +138,8 @@ public class ContractService {
                 .orElseThrow(() -> new IllegalArgumentException("Người thuê không tồn tại!"));
         if (tenant.getRole() != Enum.Role.TENANT) throw new IllegalArgumentException("Tài khoản phải là khách thuê!");
         if (tenant.getDeletedAt() != null) throw new IllegalArgumentException("Tài khoản người thuê đã bị xóa!");
+        // Cùng lý do: 1 người thuê ký 2 phòng khác nhau cùng lúc
+        em.refresh(tenant, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
         if (!contracts.findByTenantIdAndStatus(tenant.getId(), Enum.ContractStatus.ACTIVE).isEmpty()) {
             throw new IllegalArgumentException("Người này đang có hợp đồng hiệu lực ở phòng khác. Hãy chấm dứt hợp đồng cũ trước.");
         }
@@ -193,7 +201,7 @@ public class ContractService {
     @Transactional
     public ContractDTO.Detail update(Long id, ContractDTO.UpdateRequest req) {
         User me = soHuu.nguoiDangNhap();
-        Contract c = ownedActive(id);
+        Contract c = ownedActiveLocked(id);
         String before = snapshot(c);
         if (req.getEndDate() != null) {
             if (!req.getEndDate().isAfter(c.getStartDate())) throw new IllegalArgumentException("Ngày kết thúc phải sau ngày bắt đầu!");
@@ -230,7 +238,7 @@ public class ContractService {
     @Transactional
     public ContractDTO.Detail renew(Long id, ContractDTO.RenewRequest req) {
         User me = soHuu.nguoiDangNhap();
-        Contract c = ownedActive(id);
+        Contract c = ownedActiveLocked(id);
         LocalDate base = c.getEndDate() != null ? c.getEndDate() : c.getStartDate();
         if (!req.getNewEndDate().isAfter(base)) {
             throw new IllegalArgumentException("Ngày kết thúc mới phải sau ngày kết thúc hiện tại (" + base + ")");
@@ -261,7 +269,7 @@ public class ContractService {
     @Transactional
     public ContractDTO.Detail deposit(Long id, ContractDTO.DepositRequest req) {
         User me = soHuu.nguoiDangNhap();
-        Contract c = owned(id);
+        Contract c = ownedLocked(id);
         Enum.DepositStatus st;
         try {
             st = Enum.DepositStatus.valueOf(req.getStatus().trim().toUpperCase());
@@ -345,7 +353,7 @@ public class ContractService {
     @Transactional
     public ContractDTO.TerminateResult terminate(Long id, ContractDTO.TerminateRequest req) {
         User me = soHuu.nguoiDangNhap();
-        Contract c = ownedActive(id);
+        Contract c = ownedActiveLocked(id);
         // Hợp đồng ký trước, chưa tới ngày dọn vào (người thuê hủy): kết thúc đúng ngày bắt đầu. Trước đây mặc định
         // "hôm nay" < ngày bắt đầu => báo lỗi, không có cách nào hủy hợp đồng chưa bắt đầu.
         boolean chuaBatDau = c.getStartDate().isAfter(LocalDate.now());
@@ -553,6 +561,23 @@ public class ContractService {
 
     private Contract ownedActive(Long id) {
         Contract c = owned(id);
+        if (c.getStatus() != Enum.ContractStatus.ACTIVE) throw new IllegalArgumentException("Hợp đồng không còn hiệu lực");
+        return c;
+    }
+
+    /**
+     * Dùng cho mọi thao tác GHI (sửa, gia hạn, cọc, chấm dứt): khóa dòng hợp đồng (SELECT … FOR UPDATE) rồi đọc lại,
+     * để 2 yêu cầu cùng lúc phải xếp hàng. Trước đây 10 lệnh chấm dứt đồng thời đều thành công (10 dòng lịch sử,
+     * 10 thông báo, hoàn/trừ cọc lặp lại) – kiểm thử tranh chấp 27/12/2026.
+     */
+    private Contract ownedLocked(Long id) {
+        Contract c = owned(id);
+        em.refresh(c, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+        return c;
+    }
+
+    private Contract ownedActiveLocked(Long id) {
+        Contract c = ownedLocked(id);
         if (c.getStatus() != Enum.ContractStatus.ACTIVE) throw new IllegalArgumentException("Hợp đồng không còn hiệu lực");
         return c;
     }
