@@ -255,6 +255,10 @@ namespace MayQuetThe.Forms
         {
             if (string.IsNullOrEmpty(uid)) return "";
             var s = uid.ToUpperInvariant();
+            // UID dạng "00555627122026-QLPT-18E3E356-0111E66B" (37 ký tự) tràn mép thẻ, bị cắt thành "…26-Q LPT-":
+            // in phần định danh riêng (2 khối hex cuối) như số thẻ ngân hàng – UID đầy đủ có ở thanh tiêu đề.
+            var khoi = s.Split('-');
+            if (khoi.Length >= 3) s = khoi[^2] + khoi[^1];
             return string.Join(" ", Enumerable.Range(0, (s.Length + 3) / 4).Select(i => s.Substring(i * 4, Math.Min(4, s.Length - i * 4))));
         }
 
