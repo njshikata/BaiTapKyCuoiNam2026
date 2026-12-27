@@ -391,6 +391,9 @@ public class ServiceRoomService {
         Room room = soHuu.phongCuaToi(roomId);
 
         kiemTraChotSo(request, meterImage);
+        // Khóa dòng phòng rồi mới kiểm tra trùng kỳ: bấm "Chốt" 2 lần / 2 máy gửi cùng lúc trước đây qua cả 2 bước
+        // kiểm tra => 1 kỳ ra nhiều hóa đơn, người thuê bị thu tiền nhiều lần (nhật ký kiểm thử #67).
+        com.example.QLPT.Config.KhoaDong.khoa(em, room, "rooms", room.getId());
         boolean isAlreadyBilled = utilityReadingRepository.existsByRoomIdAndBillingCycleIgnoreCase(roomId, request.getBillingCycle());
 
         if (isAlreadyBilled) {
