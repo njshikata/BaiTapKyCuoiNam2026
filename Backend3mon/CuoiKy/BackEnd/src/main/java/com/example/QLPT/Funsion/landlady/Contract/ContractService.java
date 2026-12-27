@@ -127,7 +127,7 @@ public class ContractService {
         Room room = soHuu.phongCuaToi(req.getRoomId());
         // Khóa ghi dòng phòng (SELECT … FOR UPDATE) rồi đọc lại trạng thái: 2 yêu cầu ký cùng lúc phải xếp hàng.
         // Trước đây 10 yêu cầu đồng thời tạo được 10 hợp đồng ACTIVE cho cùng 1 phòng (kiểm thử tranh chấp 27/12/2026).
-        em.refresh(room, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+        com.example.QLPT.Config.KhoaDong.khoa(em, room, "rooms", room.getId());
         if (room.getStatus() != Enum.RoomStatus.AVAILABLE) {
             throw new IllegalArgumentException("Phòng " + room.getRoomNumber() + " hiện không trống!");
         }
@@ -139,7 +139,7 @@ public class ContractService {
         if (tenant.getRole() != Enum.Role.TENANT) throw new IllegalArgumentException("Tài khoản phải là khách thuê!");
         if (tenant.getDeletedAt() != null) throw new IllegalArgumentException("Tài khoản người thuê đã bị xóa!");
         // Cùng lý do: 1 người thuê ký 2 phòng khác nhau cùng lúc
-        em.refresh(tenant, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+        com.example.QLPT.Config.KhoaDong.khoa(em, tenant, "users", tenant.getId());
         if (!contracts.findByTenantIdAndStatus(tenant.getId(), Enum.ContractStatus.ACTIVE).isEmpty()) {
             throw new IllegalArgumentException("Người này đang có hợp đồng hiệu lực ở phòng khác. Hãy chấm dứt hợp đồng cũ trước.");
         }
@@ -572,7 +572,7 @@ public class ContractService {
      */
     private Contract ownedLocked(Long id) {
         Contract c = owned(id);
-        em.refresh(c, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+        com.example.QLPT.Config.KhoaDong.khoa(em, c, "contracts", c.getId());
         return c;
     }
 

@@ -20,6 +20,10 @@ import java.util.regex.Pattern;
 @Slf4j
 public class PayService {
 
+    /** Khóa ghi dòng hóa đơn (SELECT … FOR UPDATE) trước khi gạch nợ – xem nhật ký kiểm thử #45. */
+    @jakarta.persistence.PersistenceContext
+    private jakarta.persistence.EntityManager em;
+
     private final InvoiceRepository invoiceRepository;
     private final com.example.QLPT.Security.KiemQuyenSoHuu soHuu; // chỉ hóa đơn của chính mình
 
@@ -100,6 +104,7 @@ public class PayService {
 
             if (invoiceOpt.isPresent()) {
                 Invoice invoice = invoiceOpt.get();
+                com.example.QLPT.Config.KhoaDong.khoa(em, invoice, "invoices", invoice.getId()); // webhook gửi lặp / trùng lúc thu tiền mặt, quẹt thẻ
                 System.out.println("4. THÀNH CÔNG: Đã tìm thấy Hóa Đơn trong DB! (ID Hóa Đơn: " + invoice.getId() + ")");
                 System.out.println("   + Tiền cần thanh toán (DB): " + invoice.getTotalAmount());
                 System.out.println("   + Tiền khách chuyển (SePay): " + request.getAmountIn());

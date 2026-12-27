@@ -51,6 +51,10 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class MayQuetService {
 
+    /** Khóa ghi dòng hóa đơn (SELECT … FOR UPDATE) trước khi gạch nợ – xem nhật ký kiểm thử #45. */
+    @jakarta.persistence.PersistenceContext
+    private jakarta.persistence.EntityManager em;
+
     /** Mở cổng (gộp vào/ra) · mở tủ bưu kiện của chính mình. Mượn / trả đồ đi qua /items/borrow|return (chọn từ danh mục). */
     static final Set<String> ACTIONS = Set.of("GATE_OPEN", "LOCKER_OPEN");
 
@@ -250,6 +254,9 @@ public class MayQuetService {
         if (!otp.isEmpty() && !otp.matches("\\d{6}")) throw new IllegalArgumentException("Mã xác nhận (OTP) gồm 6 chữ số");
         SmartCard c = require(req.getCardUid());
         Invoice inv = hoaDonCuaThe(c, req.getInvoiceId());
+        // Khóa hóa đơn TRƯỚC khi chip trừ tiền: thu tiền mặt / SePay cùng lúc phải chờ => không thu 2 lần
+        com.example.QLPT.Config.KhoaDong.khoa(em, inv, "invoices", inv.getId());
+        if (!CHUA_TRA.contains(inv.getStatus())) throw new IllegalArgumentException("Hóa đơn vừa được thanh toán bằng hình thức khác");
         int amount = soTienChip(inv);
         CardGatewayDTO.WalletReceiptResponse r = walletService.executeViaBridge(c, "DEBIT", amount, req.getRequestId(), otp,
                 req.getPin().trim(), "Thanh toán hóa đơn điện nước kỳ " + inv.getBillingCycle() + " (HĐ #" + inv.getId() + ")",
@@ -618,6 +625,7 @@ public class MayQuetService {
                 CardCrypto.INS_PAY_PIN, amount, balance, counter, str(it.get("receiptSignatureHex")));
         Long invoiceId = num(it.get("invoiceId"));
         Invoice inv = invoiceRepository.findById(invoiceId).orElse(null);
+        if (inv != null) com.example.QLPT.Config.KhoaDong.khoa(em, inv, "invoices", inv.getId());
         String moTa = "Trả hóa đơn OFFLINE bằng PIN" + (inv == null ? "" : " kỳ " + inv.getBillingCycle()) + " (HĐ #" + invoiceId + ") lúc " + at;
         var tx = cardTxRepository.save(com.example.QLPT.Enity.CardTransaction.builder()
                 .card(c).tenantId(c.getTenant().getId()).type(Enum.CardTransactionType.DEBIT).amount(amount).balanceAfter(balance)

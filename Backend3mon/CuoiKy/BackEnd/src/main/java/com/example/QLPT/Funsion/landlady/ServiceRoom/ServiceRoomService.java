@@ -33,6 +33,10 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class ServiceRoomService {
 
+    /** Khóa ghi dòng hóa đơn (SELECT … FOR UPDATE) trước khi gạch nợ – xem Config/KhoaDong + nhật ký kiểm thử #45. */
+    @jakarta.persistence.PersistenceContext
+    private jakarta.persistence.EntityManager em;
+
     private final ServiceRepository serviceRepository;
     private final RoomServiceRepository roomServiceRepository;
     private final RoomRepository roomRepository;
@@ -586,6 +590,8 @@ public class ServiceRoomService {
     @Transactional
     public void confirmCashPayment(Long invoiceId) {
         Invoice invoice = soHuu.hoaDonChuTro(invoiceId);
+        // Trước đây 10 lần bấm "đã thu tiền mặt" cùng lúc => 10 phiếu thu cho 1 hóa đơn (báo cáo doanh thu x10)
+        com.example.QLPT.Config.KhoaDong.khoa(em, invoice, "invoices", invoice.getId());
 
         if (invoice.getStatus() == Enum.InvoiceStatus.PAID) {
             throw new RuntimeException("Hóa đơn này đã được thanh toán rồi!");
