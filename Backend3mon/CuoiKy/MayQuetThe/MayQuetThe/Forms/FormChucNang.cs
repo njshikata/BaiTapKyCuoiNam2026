@@ -729,7 +729,11 @@ namespace MayQuetThe.Forms
                 || ((b == btnMuonDo || b == btnTraDo) && _phien.Duoc(PhienThe.OffDo))
                 || (b == btnThanhToan && _phien.Duoc(PhienThe.OffTra)); // đổi PIN: luôn khóa khi offline
             foreach (var b in new[] { btnMoCong, btnTuBuuKien, btnMuonDo, btnTraDo, btnDoiPin, btnThanhToan, btnRutThe })
-                b.Enabled = bat && (!_phien.Offline || Off(b));
+            {
+                bool choPhep = !_phien.Offline || Off(b);
+                b.Enabled = bat && choPhep;
+                VeNut.LyDoTat(b, choPhep ? null : "Không khả dụng lúc này (offline – chưa được ủy quyền)");
+            }
         }
 
         private void GhiNhatKy(string s) => txtNhatKy.AppendText(DateTime.Now.ToString("HH:mm:ss") + "  " + s + Environment.NewLine);

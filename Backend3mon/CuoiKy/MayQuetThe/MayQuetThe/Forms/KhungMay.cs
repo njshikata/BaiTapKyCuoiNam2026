@@ -468,6 +468,8 @@ namespace MayQuetThe.Forms
             public bool LaO;
             public string TieuDe, MoTa;
             public Color MauO;
+            /// <summary>Lý do ô bị tắt (VD offline chưa ủy quyền). null = tắt tạm (đang xử lý / có hộp thoại) => vẫn hiện mô tả.</summary>
+            public string LyDoTat;
         }
 
         private static readonly ConditionalWeakTable<Button, TT> Bang = new();
@@ -485,6 +487,14 @@ namespace MayQuetThe.Forms
         {
             var tt = Gan(b);
             tt.LaO = true; tt.Icon = icon; tt.TieuDe = tieuDe; tt.MoTa = moTa; tt.MauO = mau;
+            b.Invalidate();
+        }
+
+        /// <summary>Ghi lý do ô chức năng bị tắt; null khi chỉ tắt tạm lúc đang xử lý.</summary>
+        public static void LyDoTat(Button b, string lyDo)
+        {
+            if (!Bang.TryGetValue(b, out var tt) || tt.LyDoTat == lyDo) return;
+            tt.LyDoTat = lyDo;
             b.Invalidate();
         }
 
@@ -603,7 +613,9 @@ namespace MayQuetThe.Forms
             using (var ft = Mau.FDam(12.5f))
                 TextRenderer.DrawText(g, tt.TieuDe, ft, new Rectangle(pad, pad + 58, b.Width - pad * 2, 26), bat ? Mau.Chu : Mau.ChuMo, TextFormatFlags.EndEllipsis);
             using (var fm = Mau.F(9.25f))
-                TextRenderer.DrawText(g, bat ? tt.MoTa : "Không khả dụng lúc này (offline – chưa được ủy quyền)", fm,
+                // Trước đây ô tắt nào cũng ghi "offline – chưa được ủy quyền", kể cả khi đang trực tuyến mà chỉ tạm tắt
+                // lúc mở hộp thoại / đang xử lý giao dịch => người thuê tưởng mất mạng.
+                TextRenderer.DrawText(g, bat || tt.LyDoTat == null ? tt.MoTa : tt.LyDoTat, fm,
                     new Rectangle(pad, pad + 86, b.Width - pad * 2, b.Height - pad - 86 - 8), Mau.ChuPhu, TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis);
             if (bat)
                 using (var fi = Mau.Icon(11))
