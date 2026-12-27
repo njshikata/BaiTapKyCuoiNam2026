@@ -528,11 +528,12 @@ class _CardQuetScreenState extends State<CardQuetScreen> {
             ),
             const SizedBox(height: 12),
             Text(
-              s.holderName ?? 'Cư dân',
+              s.holderName ?? 'Thẻ cư dân',
               style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
             ),
             Text(
-              'Phòng ${s.roomNumber ?? '---'}',
+              s.roomNumber != null ? 'Phòng ${s.roomNumber}' : 'Thông tin chủ thẻ mã hóa trong chip – nhập PIN để giải mã',
+              textAlign: TextAlign.center,
               style: const TextStyle(color: Colors.white70, fontSize: 14),
             ),
             if (!s.usable && s.denyReason != null) ...[

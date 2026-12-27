@@ -183,8 +183,10 @@ public class KioskService {
         String denyReason = gatewayService.denyReason(card);
         return KioskDTO.ScanResponse.builder()
                 .cardUid(card.getCardUid())
-                .holderName(card.getHolderName())
-                .roomNumber(card.getRoomNumber())
+                // CHƯA nhập PIN: không lộ chủ thẻ / phòng (nhặt được thẻ chạm vào trạm là biết của ai, ở đâu).
+                // Giống máy quẹt: họ tên, phòng… chỉ hiện sau khi chip xác nhận PIN (readChip).
+                .holderName(null)
+                .roomNumber(null)
                 .status(card.getStatus().name())
                 .usable(denyReason == null)
                 .denyReason(denyReason)
