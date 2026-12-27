@@ -91,7 +91,7 @@ namespace QuanTriQLPT.Pages
         {
             var ds = _ds.Where(r => _loc.SelectedIndex switch
             {
-                1 => !r.B("isPaidThisMonth") && r.S("tenantName") != "",
+                1 => !r.B("isPaidThisMonth") && r.S("tenantName") != "" && r.S("billingCycle") != "",
                 2 => r.B("isPaidThisMonth"),
                 _ => true
             }).ToList();
@@ -105,8 +105,11 @@ namespace QuanTriQLPT.Pages
             }, r => r.S("roomId"));
             _bang.Loc(_tim.Text);
             _dem.Text = _bang.SoDong + " phòng";
-            decimal tong = ds.Sum(r => r.D("totalAmount")), chua = ds.Where(r => !r.B("isPaidThisMonth")).Sum(r => r.D("totalAmount"));
-            _tong.Text = "Tổng kỳ: " + Fmt.Tien(tong) + " · chưa thu: " + Fmt.Tien(chua);
+            // Phòng chưa chốt số (billingCycle rỗng) chỉ có tiền TẠM TÍNH – không cộng vào "chưa thu"
+            var daChot = ds.Where(r => r.S("billingCycle") != "").ToList();
+            decimal tong = daChot.Sum(r => r.D("totalAmount")), chua = daChot.Where(r => !r.B("isPaidThisMonth")).Sum(r => r.D("totalAmount"));
+            int soChuaChot = ds.Count(r => r.S("billingCycle") == "" && r.S("tenantName") != "");
+            _tong.Text = "Tổng kỳ: " + Fmt.Tien(tong) + " · chưa thu: " + Fmt.Tien(chua) + (soChuaChot > 0 ? $" · {soChuaChot} phòng chưa chốt số" : "");
             BatNut();
         }
 

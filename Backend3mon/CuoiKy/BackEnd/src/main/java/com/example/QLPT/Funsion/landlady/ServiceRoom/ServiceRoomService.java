@@ -263,13 +263,24 @@ public class ServiceRoomService {
                 .collect(Collectors.groupingBy(rs -> rs.getRoom().getId(),
                         Collectors.toMap(rs -> rs.getService().getId(), rs -> rs, (a, b) -> a)));
 
+        // Chỉ số điện nước của mọi phòng – 1 câu SQL: bản mới nhất theo (phòng, kỳ) và bản mới nhất của phòng
+        java.util.Map<String, UtilityReading> docTheoKy = new java.util.HashMap<>();
+        java.util.Map<Long, UtilityReading> docMoiNhat = new java.util.HashMap<>();
+        for (UtilityReading r : utilityReadingRepository.findByRoomIdIn(roomIds)) {
+            Long rid = r.getRoom().getId();
+            docTheoKy.merge(rid + "|" + r.getBillingCycle(), r, (x, y) -> x.getId() > y.getId() ? x : y);
+            docMoiNhat.merge(rid, r, (x, y) -> x.getId() > y.getId() ? x : y);
+        }
+
         List<ServiceRoomDTO.RoomBillingSummary> result = new java.util.ArrayList<>();
         for (Room room : rooms) {
             Contract contract = contractByRoom.get(room.getId());
             if (contract == null) continue; // Phòng trống: app không cần trạng thái hóa đơn
             BigDecimal total;
             boolean paid = false;
-            String billingCycle = cycle;
+            // null = kỳ này CHƯA CHỐT SỐ (tổng tiền là tạm tính). Trước đây luôn trả kỳ hiện tại => app quản trị
+            // ghi "Chưa thanh toán" cho phòng chưa có hóa đơn và cộng tiền tạm tính vào "chưa thu"
+            String billingCycle = null;
             Invoice unpaid = unpaidByContract.get(contract.getId());
             Invoice current = currentByContract.get(contract.getId());
             if (unpaid != null) {
@@ -278,6 +289,7 @@ public class ServiceRoomService {
             } else if (current != null) {
                 total = current.getTotalAmount();
                 paid = current.getStatus() == Enum.InvoiceStatus.PAID;
+                billingCycle = cycle;
             } else {
                 total = contract.getMonthlyRent() != null ? contract.getMonthlyRent()
                         : (room.getBasePrice() != null ? room.getBasePrice() : BigDecimal.ZERO);
@@ -290,12 +302,45 @@ public class ServiceRoomService {
                     if (price != null) total = total.add(price);
                 }
             }
+            // Trước đây chỉ trả 5 trường => app quản trị hiện "Phòng trống", không có tên khu / người thuê / SĐT /
+            // điện nước / dịch vụ cho mọi phòng đang thuê
+            java.util.Map<Long, RoomService> gan = rsByRoom.getOrDefault(room.getId(), java.util.Map.of());
+            List<ServiceRoomDTO.RoomServiceResponse> dv = gan.values().stream().map(rs -> {
+                Service sv = rs.getService();
+                return ServiceRoomDTO.RoomServiceResponse.builder()
+                        .roomServiceId(rs.getId()).serviceId(sv.getId()).serviceName(sv.getName()).unit(sv.getUnit())
+                        .defaultPrice(sv.getDefaultPrice()).customPrice(rs.getCustomPrice())
+                        .appliedPrice(rs.getCustomPrice() != null ? rs.getCustomPrice() : sv.getDefaultPrice()).build();
+            }).sorted(java.util.Comparator.comparing(ServiceRoomDTO.RoomServiceResponse::getServiceName,
+                    java.util.Comparator.nullsLast(java.text.Collator.getInstance(java.util.Locale.forLanguageTag("vi"))))).collect(Collectors.toList());
+            Integer eUsage = null, wUsage = null;
+            BigDecimal eTotal = null, wTotal = null;
+            UtilityReading doc = billingCycle == null ? null : docTheoKy.get(room.getId() + "|" + billingCycle);
+            if (doc != null) {
+                boolean reset = Boolean.TRUE.equals(doc.getIsMeterReset());
+                eUsage = reset ? doc.getNewElectricity() : doc.getNewElectricity() - doc.getOldElectricity();
+                wUsage = reset ? doc.getNewWater() : doc.getNewWater() - doc.getOldWater();
+                BigDecimal giaDien = dv.stream().filter(x -> "Điện".equalsIgnoreCase(x.getServiceName())).findFirst()
+                        .map(ServiceRoomDTO.RoomServiceResponse::getAppliedPrice).orElse(BigDecimal.ZERO);
+                BigDecimal giaNuoc = dv.stream().filter(x -> "Nước".equalsIgnoreCase(x.getServiceName())).findFirst()
+                        .map(ServiceRoomDTO.RoomServiceResponse::getAppliedPrice).orElse(BigDecimal.ZERO);
+                eTotal = giaDien.multiply(BigDecimal.valueOf(Math.max(0, eUsage)));
+                wTotal = giaNuoc.multiply(BigDecimal.valueOf(Math.max(0, wUsage)));
+            }
+            UtilityReading cuoi = docMoiNhat.get(room.getId());
             result.add(ServiceRoomDTO.RoomBillingSummary.builder()
                     .roomId(room.getId())
+                    .propertyName(room.getProperty().getName())
                     .roomNumber(room.getRoomNumber())
+                    .tenantName(contract.getTenant().getFullName())
+                    .tenantPhone(contract.getTenant().getPhoneNumber())
                     .isPaidThisMonth(paid)
                     .billingCycle(billingCycle)
                     .totalAmount(total == null ? BigDecimal.ZERO : total)
+                    .electricUsage(eUsage).electricTotal(eTotal).waterUsage(wUsage).waterTotal(wTotal)
+                    .lastElectricity(cuoi == null ? 0 : cuoi.getNewElectricity())
+                    .lastWater(cuoi == null ? 0 : cuoi.getNewWater())
+                    .services(dv)
                     .build());
         }
         return result;
