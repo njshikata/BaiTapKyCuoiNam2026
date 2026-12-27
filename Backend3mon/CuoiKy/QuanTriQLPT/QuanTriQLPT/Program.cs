@@ -8,6 +8,7 @@ namespace QuanTriQLPT
         private static void Main()
         {
             ApplicationConfiguration.Initialize();
+            QuanTriQLPT.Ui.KhongMnemonic.BatDau(); // "&" trong chữ hiển thị đúng
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
             Application.ThreadException += (_, e) =>
                 MessageBox.Show(e.Exception.Message, "Lỗi không mong muốn", MessageBoxButtons.OK, MessageBoxIcon.Error);
