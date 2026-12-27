@@ -445,7 +445,9 @@ public class LandlordReportService {
             int a = t.getAmount() == null ? 0 : Math.abs(t.getAmount());
             if (t.getType() == Enum.CardTransactionType.CREDIT) { nap += a; soNap++; } else { chi += a; soChi++; }
         }
-        out.put("wallet", Map.of("topUpAmount", nap, "topUpCount", soNap, "spendAmount", chi, "spendCount", soChi));
+        // Chip lưu theo đơn vị 1.000đ; báo cáo trả tiền ĐỒNG như mọi khoản khác (trước đây app hiện "30.000 đ" cho 30 triệu)
+        long dv = com.example.QLPT.TheThongMinh.MayQuet.MayQuetService.DON_VI;
+        out.put("wallet", Map.of("topUpAmount", nap * dv, "topUpCount", soNap, "spendAmount", chi * dv, "spendCount", soChi));
         return out;
     }
 

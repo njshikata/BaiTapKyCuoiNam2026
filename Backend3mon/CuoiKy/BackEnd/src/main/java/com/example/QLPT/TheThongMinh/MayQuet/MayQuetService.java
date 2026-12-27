@@ -78,7 +78,7 @@ public class MayQuetService {
     private final CardCrypto crypto;
 
     /** Đơn vị tiền trên chip: 1 = 1.000đ (số dư chip tối đa 30.000 = 30 triệu). */
-    static final int DON_VI = 1000;
+    public static final int DON_VI = 1000; // 1 đơn vị trên chip = 1.000đ
     /** Hóa đơn chưa thanh toán xong. */
     private static final Set<Enum.InvoiceStatus> CHUA_TRA = Set.of(
             Enum.InvoiceStatus.UNPAID, Enum.InvoiceStatus.PARTIALLY_PAID, Enum.InvoiceStatus.OVERDUE);
