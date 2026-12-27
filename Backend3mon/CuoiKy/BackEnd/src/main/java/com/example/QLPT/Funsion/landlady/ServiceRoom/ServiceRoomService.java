@@ -465,7 +465,8 @@ public class ServiceRoomService {
 
                 meterImage.transferTo(serverFile);
 
-                imageUrl = "http://localhost:8080/uploads/meters/" + fileName;
+                // Đường dẫn tương đối: app tự ghép với địa chỉ server đang dùng (trước đây ghi cứng localhost:8080)
+                imageUrl = "/uploads/meters/" + fileName;
             } catch (Exception e) {
                 throw new RuntimeException("Lỗi khi lưu trữ ảnh công tơ: " + e.getMessage());
             }
