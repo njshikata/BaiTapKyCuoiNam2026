@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart'; // Thư viện an toàn dùng để check nền tảng
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:qlpt_frontend/Source/scr/servicesGG/NotificationService.dart';
 import 'Source/scr/Login/LoginScreen.dart';
@@ -73,6 +74,10 @@ class MyApp extends StatelessWidget {
       navigatorKey: PerfMonitor.navigatorKey,
       builder: (context, child) => PerfOverlayHost(child: BenchBanner(child: child ?? const SizedBox.shrink())),
       title: 'Quản Lý Phòng Trọ',
+      // Bộ chọn ngày, nút "Hủy/OK", chú thích ô nhập… của Material hiện tiếng Việt (trước đây "Select date", "Cancel")
+      locale: const Locale('vi', 'VN'),
+      supportedLocales: const [Locale('vi', 'VN'), Locale('en', 'US')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       theme: AppTheme.light(),
       home: const LoginScreen(),
       // Dùng khi phiên hết hạn / tài khoản bị khóa giữa chừng (AppApi tự điều hướng về đây)

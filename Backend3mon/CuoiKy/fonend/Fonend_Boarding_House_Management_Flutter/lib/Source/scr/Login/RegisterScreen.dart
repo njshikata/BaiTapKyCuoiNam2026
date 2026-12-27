@@ -68,6 +68,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   Future<void> _pickDob() async {
+    FocusScope.of(context).unfocus(); // ẩn bàn phím của ô vừa nhập – nếu không nó che nửa dưới lịch
     final d = await showDatePicker(
       context: context,
       initialDate: _dob ?? DateTime(2000, 1, 1),
