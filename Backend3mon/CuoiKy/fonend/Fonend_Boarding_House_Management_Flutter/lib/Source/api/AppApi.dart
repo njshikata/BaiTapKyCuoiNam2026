@@ -79,6 +79,9 @@ class AppApi {
     }
   }
 
+  /// Cho lớp gọi HTTP riêng (SyncedApi – GET có ETag/cache): 401 => đăng xuất + về màn đăng nhập như mọi request khác.
+  static void check(http.Response res) => _check(res);
+
   static void _check(http.Response res) {
     if (res.statusCode >= 200 && res.statusCode < 300) return;
     String msg = utf8.decode(res.bodyBytes).trim();

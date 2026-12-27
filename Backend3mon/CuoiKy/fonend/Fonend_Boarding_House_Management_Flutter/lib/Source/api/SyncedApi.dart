@@ -30,6 +30,7 @@ import 'package:pointycastle/export.dart' show AESEngine, CTRStreamCipher, KeyPa
 import '../local/LocalDb.dart';
 import '../perf/PerfFlags.dart';
 import 'API_total.dart';
+import 'AppApi.dart';
 import 'JsonIsolate.dart';
 
 class ApiStatusException implements Exception {
@@ -154,9 +155,20 @@ class SyncedApi {
     stats.requests++;
     final res = await http.get(Uri.parse('${ApiTotal.baseUrl}$path'), headers: headers).timeout(_timeout);
     stats.bytesDownloaded += res.bodyBytes.length;
+    _het401(res);
     if (res.statusCode != 200) throw ApiStatusException(res.statusCode, utf8.decode(res.bodyBytes));
     stats.fullResponses++;
     return JsonIsolate.decode(res.bodyBytes);
+  }
+
+  /// Trước đây 401 ở đây chỉ thành thông báo lỗi trên màn hình ("Thử lại" mãi không được): tài khoản bị khóa,
+  /// mật khẩu đổi ở máy khác, token hết hạn… => giờ đăng xuất và về màn đăng nhập kèm lý do (như AppApi).
+  static void _het401(http.Response r) {
+    if (r.statusCode == 401) {
+      try {
+        AppApi.check(r);
+      } catch (_) {}
+    }
   }
 
   static Future<dynamic> _fetch(String path, String owner, String memKey, Map<String, String> headers) async {
@@ -219,9 +231,11 @@ class SyncedApi {
         _whenIdle(() => _persist(path, owner, full.headers['etag'], data, full.bodyBytes));
         return data;
       }
+      _het401(full);
       throw ApiStatusException(full.statusCode, utf8.decode(full.bodyBytes));
     }
 
+    _het401(res);
     throw ApiStatusException(res.statusCode, utf8.decode(res.bodyBytes));
   }
 
