@@ -369,6 +369,8 @@ public class MayQuetService {
         SharedItem it = itemRepository.findById(req.getItemId())
                 .filter(x -> Boolean.TRUE.equals(x.getActive()) && x.getProperty().getId().equals(c.getRoom().getProperty().getId()))
                 .orElseThrow(() -> new IllegalArgumentException("Vật dụng không có trong khu trọ của thẻ"));
+        // Khóa dòng vật dụng: 2 lượt mượn món cuối cùng gửi cùng lúc (bấm 2 lần / 2 máy) đều qua bước đếm => vượt số lượng
+        com.example.QLPT.Config.KhoaDong.khoa(em, it, "shared_items", it.getId());
         if (loanRepository.countOpenOf(it.getId()) >= it.getQuantity()) {
             throw new IllegalArgumentException("\"" + it.getName() + "\" đã được mượn hết");
         }
@@ -392,6 +394,8 @@ public class MayQuetService {
         SmartCard c = require(req.getCardUid());
         ItemLoan l = loanRepository.findOpenOfCard(c.getId()).stream().filter(x -> x.getId().equals(req.getLoanId())).findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("Thẻ này không mượn món đồ đó (hoặc đã trả)"));
+        com.example.QLPT.Config.KhoaDong.khoa(em, l, "item_loans", l.getId()); // trả 2 lần cùng lúc
+        if (l.getReturnedAt() != null) throw new IllegalArgumentException("Món đồ này đã được trả");
         String ten = l.getItem().getName();
         CardGatewayDTO.VerifyResponse v = kiosk.access(new KioskDTO.AccessRequest(c.getCardUid(), req.getPin().trim(),
                 "ITEM_RETURN", terminalId, "Trả: " + ten));

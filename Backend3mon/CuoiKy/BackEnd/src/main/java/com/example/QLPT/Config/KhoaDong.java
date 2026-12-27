@@ -13,7 +13,7 @@ import java.util.Set;
  * (đã thấy qua log SQL của Postgres – nhật ký kiểm thử #45).
  */
 public final class KhoaDong {
-    private static final Set<String> BANG = Set.of("invoices", "contracts", "rooms", "users");
+    private static final Set<String> BANG = Set.of("invoices", "contracts", "rooms", "users", "shared_items", "item_loans", "parcel_lockers");
 
     private KhoaDong() {}
 
