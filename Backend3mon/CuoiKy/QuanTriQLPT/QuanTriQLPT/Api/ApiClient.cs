@@ -84,6 +84,12 @@ namespace QuanTriQLPT.Api
             Token = token; Email = email; FullName = fullName; Role = role; DangNhapLuc = DateTime.Now;
         }
 
+        /// <summary>Server cấp token mới (sau khi đổi mật khẩu – token cũ hết hiệu lực).</summary>
+        public static void DoiToken(string token)
+        {
+            if (!string.IsNullOrEmpty(token)) Token = token;
+        }
+
         public static void XoaPhien()
         {
             Token = null; Email = null; FullName = null; Role = null;
@@ -199,7 +205,9 @@ namespace QuanTriQLPT.Api
             if (msg.Length > 400) msg = msg[..400] + "…";
             if (st == 401 && Token != null)
             {
-                bool khoa = res.Headers.TryGetValues("X-Account-Locked", out var v) && v.Contains("1");
+                // Bị khóa / mật khẩu vừa đổi ở máy khác: hiện đúng lý do của server thay vì "phiên hết hạn"
+                bool khoa = (res.Headers.TryGetValues("X-Account-Locked", out var v) && v.Contains("1"))
+                            || (res.Headers.TryGetValues("X-Session-Revoked", out var r) && r.Contains("1"));
                 XoaPhien();
                 PhienKetThuc?.Invoke(khoa ? msg : "Phiên đăng nhập đã hết hạn, vui lòng đăng nhập lại.");
             }

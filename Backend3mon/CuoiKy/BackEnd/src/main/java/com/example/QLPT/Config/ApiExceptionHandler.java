@@ -89,7 +89,8 @@ public class ApiExceptionHandler {
             java.util.Map.entry("oldWater", "Số nước cũ"), java.util.Map.entry("newWater", "Số nước mới"),
             java.util.Map.entry("newMonthlyRent", "Tiền thuê mới"), java.util.Map.entry("depositDeduction", "Khấu trừ cọc"),
             java.util.Map.entry("captchaCode", "Mã xác nhận"), java.util.Map.entry("photoBase64", "Ảnh chân dung"),
-            java.util.Map.entry("captchaId", "Mã captcha"));
+            java.util.Map.entry("captchaId", "Mã captcha"),
+            java.util.Map.entry("matKhauCu", "Mật khẩu hiện tại"), java.util.Map.entry("matKhauMoi", "Mật khẩu mới"));
 
     static String nhan(String field) {
         return NHAN.getOrDefault(field, field);

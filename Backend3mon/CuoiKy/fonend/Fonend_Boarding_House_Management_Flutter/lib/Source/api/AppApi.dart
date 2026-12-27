@@ -97,7 +97,10 @@ class AppApi {
         _ => 'Lỗi máy chủ (${res.statusCode})',
       };
     }
-    if (res.statusCode == 401) _onUnauthorized(locked: res.headers['x-account-locked'] == '1', message: msg);
+    // Khóa tài khoản / mật khẩu vừa đổi ở máy khác: hiện đúng lý do của server thay vì "phiên hết hạn"
+    if (res.statusCode == 401) {
+      _onUnauthorized(locked: res.headers['x-account-locked'] == '1' || res.headers['x-session-revoked'] == '1', message: msg);
+    }
     throw AppApiException(res.statusCode, msg);
   }
 
