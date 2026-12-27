@@ -36,7 +36,7 @@ namespace QuanTriQLPT.Pages
             var csv = Theme.Nut("Xuất CSV");
             var thanh = Theme.ThanhCongCu(kyMoi, Theme.Nhan("Lọc:", null, Theme.ChuPhu), _loc, _tim, csv, _dem);
 
-            _bang.Chu("code", "Số HĐ", 70).Chu("tenant", "Người thuê", 95).Chu("phone", "Điện thoại", 60).Chu("room", "Phòng", 45)
+            _bang.Chu("code", "Số HĐ", 80).Chu("tenant", "Người thuê", 95).Chu("phone", "Điện thoại", 60).Chu("room", "Phòng", 45)
                 .Chu("prop", "Khu trọ", 70).Ngay("start", "Bắt đầu", 55).Ngay("end", "Kết thúc", 55).So("days", "Còn (ngày)", 45)
                 .Tien("rent", "Giá thuê", 60).Tien("debt", "Công nợ", 55).Chu("status", "Trạng thái", 70, true);
 
