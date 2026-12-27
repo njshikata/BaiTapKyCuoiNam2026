@@ -497,7 +497,7 @@ public class ServiceRoomService {
             invoice.setTotalAmount(grandTotal);
             invoice.setRoomAmount(tienPhong);
             invoice.setServiceAmount(grandTotal.subtract(tienPhong));
-            LocalDate dueDate = request.getDueDate() != null ? request.getDueDate() : LocalDate.now().plusDays(30);
+            LocalDate dueDate = request.getDueDate() != null ? request.getDueDate() : hanTheoHopDong(contract, reading.getReadingDate());
             invoice.setDueDate(dueDate);
 
             if (invoice.getId() == null || invoice.getStatus() == null) {
@@ -544,6 +544,19 @@ public class ServiceRoomService {
      * Kiểm tra nghiệp vụ khi chốt số (annotation chỉ chặn định dạng). Trước đây nhận kỳ "01-0001", "01-9999",
      * ngày chốt năm 2030, hạn thanh toán trước ngày chốt, và file bất kỳ (HTML) làm "ảnh công tơ".
      */
+    /**
+     * Hạn thanh toán mặc định = "ngày đóng tiền" của hợp đồng (ghi đè riêng, hoặc của khu trọ) gần nhất kể từ ngày chốt.
+     * VD chốt 28/12, ngày đóng tiền 5 => 05/01. Trước đây mặc định "hôm nay + 30 ngày" (kỳ 12-2026 hạn 26/01/2027)
+     * trong khi hợp đồng người thuê thấy ghi "ngày 5 hằng tháng". Không cấu hình ngày => 10 ngày sau ngày chốt.
+     */
+    static LocalDate hanTheoHopDong(Contract c, LocalDate ngayChot) {
+        Integer ngay = c.getPaymentDayOverride() != null ? c.getPaymentDayOverride()
+                : c.getRoom() != null && c.getRoom().getProperty() != null ? c.getRoom().getProperty().getPaymentDeadlineDay() : null;
+        if (ngay == null || ngay < 1 || ngay > 28) return ngayChot.plusDays(10);
+        LocalDate han = ngayChot.withDayOfMonth(ngay);
+        return han.isBefore(ngayChot) ? han.plusMonths(1) : han;
+    }
+
     private void kiemTraChotSo(ServiceRoomDTO.RecordUtilityRequest r, MultipartFile anh) {
         java.time.YearMonth ky = java.time.YearMonth.parse(r.getBillingCycle(), java.time.format.DateTimeFormatter.ofPattern("MM-yyyy"));
         java.time.YearMonth nay = java.time.YearMonth.now();

@@ -128,7 +128,7 @@ namespace QuanTriQLPT.Pages
             var h = new HopThoai($"Chốt điện nước – Phòng {r.S("roomNumber")} · {r.S("tenantName")}", 640, "Lập hóa đơn")
                 .Chu("ky", "Kỳ hóa đơn (MM-yyyy)", nay.ToString("MM-yyyy"), true, 7)
                 .Ngay("ngay", "Ngày chốt", nay)
-                .Ngay("han", "Hạn thanh toán", nay.AddDays(10))
+                .Ngay("han", "Hạn thanh toán", null, true)
                 .So("dcu", "Số điện cũ", r.D("lastElectricity"), true, 0, 9_999_999)
                 .So("dmoi", "Số điện mới", null, true, 0, 9_999_999)
                 .So("ncu", "Số nước cũ", r.D("lastWater"), true, 0, 9_999_999)
@@ -138,7 +138,8 @@ namespace QuanTriQLPT.Pages
                 .So("gn", "Đổi giá nước", null, false, 0, 1_000_000, "đ/m³")
                 .So("gp", "Đổi giá phòng", null, false, 0, 1_000_000_000, "đ")
                 .Anh("anh", "Ảnh công tơ", true)
-                .GhiChu("Bỏ trống ô đổi giá để dùng giá hiện tại. Ảnh công tơ được lưu làm bằng chứng; người thuê nhận thông báo hóa đơn ngay.");
+                .GhiChu("Hạn thanh toán bỏ trống (không tick) = theo ngày đóng tiền ghi trong hợp đồng. Bỏ trống ô đổi giá để dùng giá hiện tại. " +
+                         "Ảnh công tơ được lưu làm bằng chứng; người thuê nhận thông báo hóa đơn ngay.");
             h.KiemTra = () =>
             {
                 if (!System.Text.RegularExpressions.Regex.IsMatch(h.Str("ky"), @"^(0[1-9]|1[0-2])-\d{4}$")) return "Kỳ hóa đơn phải có dạng MM-yyyy (VD " + nay.ToString("MM-yyyy") + ")";
