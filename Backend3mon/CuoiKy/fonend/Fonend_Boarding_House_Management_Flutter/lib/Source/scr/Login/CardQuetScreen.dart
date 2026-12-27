@@ -55,6 +55,32 @@ class _CardQuetScreenState extends State<CardQuetScreen> {
     _pollTimer = Timer.periodic(const Duration(milliseconds: 1200), (_) => _pollOnce());
   }
 
+  bool _dangQuet = false;
+
+  /// Đọc thẳng thẻ đang cắm trên đầu đọc (qua server). Trước đây trạm CHỈ chờ lượt quẹt do phần mềm
+  /// Java Card riêng gửi lên (/api/card-gateway/tap) – máy quẹt MayQuetThe không gửi, nên trạm chờ mãi.
+  Future<void> _quetThuCong() async {
+    if (_dangQuet || _scanned != null) return;
+    setState(() => _dangQuet = true);
+    try {
+      final card = await CardQuetAPI.scan();
+      if (!mounted) return;
+      _pollTimer?.cancel();
+      HapticFeedback.mediumImpact();
+      setState(() {
+        _scanned = card;
+        _chipInfo = null;
+        _verifiedPin = '';
+        _error = null;
+        _pinCtrl.clear();
+      });
+    } catch (e) {
+      _toast(e.toString().replaceFirst('Exception: ', ''), error: true);
+    } finally {
+      if (mounted) setState(() => _dangQuet = false);
+    }
+  }
+
   Future<void> _pollOnce() async {
     if (_polling || _scanned != null || !mounted) return;
     _polling = true;
@@ -452,15 +478,22 @@ class _CardQuetScreenState extends State<CardQuetScreen> {
             ),
             const SizedBox(height: 10),
             const Text(
-              'Hãy bấm nút "QUÉT THẺ" trên phần mềm đầu đọc Java Card.\nMàn hình này sẽ tự động hiện thông tin thẻ ngay khi quẹt.',
+              'Cắm thẻ vào đầu đọc rồi bấm "Quét thẻ đang cắm".\nThẻ quẹt từ phần mềm đầu đọc Java Card cũng tự hiện ở đây.',
               textAlign: TextAlign.center,
               style: TextStyle(color: Colors.white70, fontSize: 13, height: 1.5),
             ),
             const SizedBox(height: 24),
-            const SizedBox(
-              width: 28,
-              height: 28,
-              child: CircularProgressIndicator(color: Colors.greenAccent, strokeWidth: 2.5),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: Colors.greenAccent.shade400,
+                foregroundColor: const Color(0xFF0F172A),
+                padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14),
+              ),
+              onPressed: _dangQuet ? null : _quetThuCong,
+              icon: _dangQuet
+                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                  : const Icon(Icons.nfc_rounded),
+              label: const Text('Quét thẻ đang cắm', style: TextStyle(fontWeight: FontWeight.bold)),
             ),
           ],
         ),
