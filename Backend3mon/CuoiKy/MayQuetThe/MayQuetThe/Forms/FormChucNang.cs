@@ -75,6 +75,9 @@ namespace MayQuetThe.Forms
             phong.TextAlign = ContentAlignment.TopCenter;
             phong.Text = "Phòng " + _phien.Phong + " · " + _phien.KhuTro;
             lblChiTiet.TextChanged += (_, _) => _bang.Nap(BoDong(lblChiTiet.Text, "Phòng", "Trạng thái"));
+            // Designer để sẵn "Số dư trên thẻ: 0đ": số dư đúng bằng 0 thì gán lại cùng chuỗi => TextChanged không chạy
+            // => ô số dư kẹt "—" (kiosk cùng thẻ hiện "0 đ"). Xóa trước khi gắn sự kiện.
+            lblSoDu.Text = "";
             lblSoDu.TextChanged += (_, _) => _soDu.Dat(SauHaiCham(lblSoDu.Text));
             var cuonTT = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = Mau.Khung };
             cuonTT.Controls.Add(_bang);
