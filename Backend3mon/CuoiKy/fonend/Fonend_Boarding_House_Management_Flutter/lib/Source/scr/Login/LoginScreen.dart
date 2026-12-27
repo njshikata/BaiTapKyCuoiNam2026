@@ -151,7 +151,7 @@ class _LoginScreenState extends State<LoginScreen> {
         ],
         const Text("Đăng nhập", style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: AppColors.text)),
         const SizedBox(height: 4),
-        const Text("Dùng tài khoản chủ trọ hoặc người thuê", style: TextStyle(color: AppColors.muted)),
+        const Text("Dành cho người thuê – chủ trọ dùng ứng dụng quản trị trên máy tính", style: TextStyle(color: AppColors.muted)),
         if (AppApi.lyDoDangXuat != null) ...[
           const SizedBox(height: 16),
           Container(
