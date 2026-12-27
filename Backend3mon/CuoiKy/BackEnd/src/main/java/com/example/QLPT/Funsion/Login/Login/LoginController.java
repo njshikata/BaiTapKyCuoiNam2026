@@ -67,8 +67,13 @@ public class LoginController {
                 return ResponseEntity.status(403).body("Tài khoản đã bị khóa (hợp đồng đã chấm dứt hoặc chủ trọ tạm khóa). Vui lòng liên hệ chủ trọ.");
             }
             return saiDangNhap(loginDTO, http);
+        } catch (org.springframework.security.core.AuthenticationException e) {
+            return saiDangNhap(loginDTO, http); // sai email / mật khẩu
         } catch (Exception e) {
-            return saiDangNhap(loginDTO, http);
+            // Trước đây MỌI lỗi (mất kết nối DB, lỗi tạo token…) đều báo "Sai email hoặc mật khẩu" và trừ lượt thử
+            // => máy chủ trục trặc 5 lần là người dùng đúng mật khẩu bị khóa 15 phút, còn lỗi thật thì bị giấu.
+            org.slf4j.LoggerFactory.getLogger(LoginController.class).error("Lỗi máy chủ khi đăng nhập", e);
+            return ResponseEntity.status(500).body("Máy chủ đang gặp sự cố, vui lòng thử lại sau ít phút.");
         }
     }
 
