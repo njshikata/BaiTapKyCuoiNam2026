@@ -16,6 +16,7 @@ namespace MayQuetThe.Forms
         {
             InitializeComponent();
             GiaoDien.Ap(this);
+            lblLoi.ForeColor = Mau.CanhBao; // GiaoDien.Ap tô mọi nhãn màu chữ thường => cảnh báo / lỗi trông như ghi chú
             Dung.HopThoai(this);
             _cardUid = cardUid;
             lblTieuDe.Text = "Quên PIN – " + hoTen;
@@ -44,7 +45,7 @@ namespace MayQuetThe.Forms
             if (!System.Text.RegularExpressions.Regex.IsMatch(cccd, @"^(\d{9}|\d{12})$")) { lblLoi.Text = "Số CCCD/CMND gồm 9 hoặc 12 chữ số"; return; }
             if (dtpNgaySinh.Value.Date > DateTime.Today) { lblLoi.Text = "Ngày sinh không hợp lệ"; return; }
             if (!System.Text.RegularExpressions.Regex.IsMatch(txtPinMoi.Text, @"^\d{4,8}$")) { lblLoi.Text = "PIN mới phải gồm 4-8 chữ số"; return; }
-            if (PinYeu(txtPinMoi.Text)) { lblLoi.Text = "PIN quá dễ đoán (VD 1111, 123456) – chọn PIN khác"; return; }
+            if (PinYeu(txtPinMoi.Text)) { lblLoi.Text = "PIN quá dễ đoán – chọn PIN khác"; return; }
             if (txtPinMoi.Text != txtNhapLai.Text) { lblLoi.Text = "PIN mới nhập lại không khớp"; return; }
 
             Enabled = false;
