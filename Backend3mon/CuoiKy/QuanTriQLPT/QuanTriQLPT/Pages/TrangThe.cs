@@ -78,12 +78,13 @@ namespace QuanTriQLPT.Pages
             ct.ThrowIfCancellationRequested();
             _bang.Nap(tat, c => new object[]
             {
-                c.S("cardUid"), c.S("holderName"), c.S("roomNumber") == "" ? "" : "P." + c.S("roomNumber") + " · " + c.S("propertyName"),
+                // Phòng / hạn / số dư nằm trong chip đã mã hóa: chỉ hiện sau khi người thuê nhập PIN ("Đọc & đối chiếu chip")
+                c.S("cardUid"), c.S("holderName"), c.S("roomNumber") == "" ? "Ẩn (cần PIN)" : "P." + c.S("roomNumber") + " · " + c.S("propertyName"),
                 (c.B("expired") ? "Hết hạn · " : "") + TenTt(c.S("status")), c.S("expiryDate"), c["lastKnownBalance"] == null ? null : c.D("lastKnownBalance") * 1000,
                 c.B("chipSyncPending") ? "Chờ ghi lại" : c.B("inReader") ? "Trong đầu đọc" : "Đã đồng bộ", c.S("lastSeenAt"),
             }, c => c.S("id"));
             _bang.Loc(_tim.Text);
-            _dem.Text = _bang.SoDong + " thẻ";
+            _dem.Text = _bang.SoDong + " thẻ · phòng, hạn, số dư hiện khi người thuê nhập PIN";
             try
             {
                 var r = await tReader;
