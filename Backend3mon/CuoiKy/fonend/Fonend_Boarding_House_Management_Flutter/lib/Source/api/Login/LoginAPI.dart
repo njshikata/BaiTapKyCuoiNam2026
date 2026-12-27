@@ -3,6 +3,7 @@
 import 'package:qlpt_frontend/Source/api/JsonIsolate.dart';
 import 'dart:convert';
 import 'package:http/http.dart' as http;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:firebase_messaging/firebase_messaging.dart'; // IMPORT THƯ VIỆN FCM
 import '../API_total.dart';
 import 'LoginDTO.dart';
@@ -14,7 +15,12 @@ class LoginAPI {
     // LẤY FCM TOKEN CỦA THIẾT BỊ TRƯỚC KHI ĐĂNG NHẬP
     String? fcmToken;
     try {
-      fcmToken = await FirebaseMessaging.instance.getToken();
+      // getToken() không có hạn chờ: trên Web (không có service worker FCM / chưa cấp quyền thông báo) và máy
+      // không có Google Play Services nó treo mãi => nút "Đăng nhập" xoay vô hạn, không gửi được yêu cầu.
+      // Web không dùng thông báo đẩy (main.dart) => bỏ qua; nền tảng khác chờ tối đa 5 giây rồi đăng nhập không token.
+      if (!kIsWeb) {
+        fcmToken = await FirebaseMessaging.instance.getToken().timeout(const Duration(seconds: 5));
+      }
       print("-> FCM Token lấy được lúc đăng nhập: $fcmToken");
     } catch (e) {
       print("-> Lỗi không lấy được FCM Token: $e");
