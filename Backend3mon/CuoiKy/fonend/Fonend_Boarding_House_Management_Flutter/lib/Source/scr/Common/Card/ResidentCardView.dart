@@ -50,7 +50,10 @@ class ResidentCardView extends StatelessWidget {
         : const [Color(0xFF1B5E20), Color(0xFF43A047)];
     final statusText = c.expired ? 'Hết hạn' : CardDialogs.statusLabel(c.status);
 
-    return AspectRatio(
+    // Trên tablet thẻ từng bị kéo hết chiều ngang (~960 px cao, chữ nằm 1 góc) => giới hạn bề rộng như thẻ thật
+    return Center(child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 560),
+      child: AspectRatio(
       aspectRatio: 1.586, // tỉ lệ thẻ ngân hàng chuẩn ISO 7810
       child: Container(
         padding: const EdgeInsets.all(16),
@@ -123,7 +126,7 @@ class ResidentCardView extends StatelessWidget {
           ]),
         ),
       ),
-    );
+    )));
   }
 
   /// Ảnh bị ẩn (chưa đọc chip bằng PIN).
