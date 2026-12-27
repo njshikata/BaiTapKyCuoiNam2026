@@ -83,8 +83,6 @@ public class AuditService {
     }
 
     public static String clientIp(HttpServletRequest request) {
-        String xf = request.getHeader("X-Forwarded-For");
-        if (xf != null && !xf.isBlank()) return xf.split(",")[0].trim();
-        return request.getRemoteAddr();
+        return com.example.QLPT.Config.IpThat.cua(request);
     }
 }
