@@ -197,12 +197,11 @@ class _UserScreenState extends State<UserScreen> {
                                 const SizedBox(height: 10),
                                 const Text("Không thể tải ảnh công tơ", style: TextStyle(color: Colors.grey, fontWeight: FontWeight.bold)),
                                 const SizedBox(height: 4),
-                                Text(
-                                  fixedUrl,
-                                  style: const TextStyle(color: Colors.redAccent, fontSize: 11),
+                                // Trước đây in URL nội bộ (http://IP:8080/uploads/meters/…) ra màn hình người dùng
+                                const Text(
+                                  "Kiểm tra kết nối mạng rồi đóng và mở lại ảnh.",
+                                  style: TextStyle(color: Colors.grey, fontSize: 12),
                                   textAlign: TextAlign.center,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
                                 ),
                               ],
                             ),
