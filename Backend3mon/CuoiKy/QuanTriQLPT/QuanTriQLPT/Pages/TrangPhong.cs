@@ -151,7 +151,7 @@ namespace QuanTriQLPT.Pages
                 .Chu("ten", "Tên khu trọ", "", true)
                 .Chu("dc", "Địa chỉ", "", true)
                 .So("chot", "Ngày chốt điện nước", 1, false, 1, 31)
-                .So("han", "Ngày đóng tiền hằng tháng", 10, false, 1, 28)
+                .So("han", "Ngày đóng tiền", 10, false, 1, 28)
                 .NhieuDong("mota", "Mô tả", "", 60, 2000)
                 .NhieuDong("noiquy", "Nội quy", "", 100, 2000);
             h.KhiLuu = () => ApiClient.PostAsync("/api/landlord/manage/properties", new
