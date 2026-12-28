@@ -108,7 +108,8 @@ class _UserScreenState extends State<UserScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _errorMessage = e.toString().replaceAll("Exception: ", "");
+        final m = e.toString().replaceAll("Exception: ", "").trim();
+        _errorMessage = m.isEmpty ? "Không tải được thông tin phòng, hãy thử lại" : m;
         _isLoading = false;
       });
     }
@@ -368,7 +369,13 @@ class _UserScreenState extends State<UserScreen> {
                 return const Center(child: CircularProgressIndicator(color: Colors.green));
               }
               if (snapshot.hasError) {
-                return Center(child: Text("Lỗi: ${snapshot.error}", style: const TextStyle(color: Colors.red)));
+                return Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(snapshot.error.toString().replaceAll("Exception: ", ""),
+                        textAlign: TextAlign.center, style: const TextStyle(color: Colors.red)),
+                  ),
+                );
               }
 
               List<MyInvoiceResponse> invoices = snapshot.data ?? [];
