@@ -40,11 +40,28 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
+  /// Người dùng sửa ô => bỏ thông báo lỗi cũ (trước đây "Vui lòng nhập đầy đủ…" vẫn nằm đó sau khi đã điền đủ).
+  void _xoaLoi(String _) {
+    if (_error.isNotEmpty) setState(() => _error = "");
+  }
+
   Future<void> _login() async {
     final email = _email.text.trim();
     final password = _password.text;
     if (email.isEmpty || password.isEmpty) {
       setState(() => _error = "Vui lòng nhập đầy đủ email và mật khẩu.");
+      return;
+    }
+    // Kiểm định dạng như form đăng ký: trước đây "abc" vẫn gửi lên server (tốn 1 mã xác nhận + 1 lượt giới hạn đăng nhập)
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
+      setState(() => _error = "Email không hợp lệ.");
+      return;
+    }
+    if (_captcha.id == null) {
+      // Không tải được ảnh mã: trước đây báo nhầm "Vui lòng nhập đủ 5 chữ số mã xác nhận"
+      setState(() => _error = _captcha.loading
+          ? "Đang tải mã xác nhận, vui lòng đợi giây lát."
+          : "Không tải được mã xác nhận – kiểm tra mạng rồi bấm nút đổi mã (↻).");
       return;
     }
     if (!_captcha.ready) {
@@ -171,6 +188,7 @@ class _LoginScreenState extends State<LoginScreen> {
         const SizedBox(height: 24),
         TextField(
           controller: _email,
+          onChanged: _xoaLoi,
           keyboardType: TextInputType.emailAddress,
           autofillHints: const [AutofillHints.email],
           textInputAction: TextInputAction.next,
@@ -179,6 +197,7 @@ class _LoginScreenState extends State<LoginScreen> {
         const SizedBox(height: 14),
         TextField(
           controller: _password,
+          onChanged: _xoaLoi,
           obscureText: !_showPassword,
           autofillHints: const [AutofillHints.password],
           textInputAction: TextInputAction.next,
