@@ -17,6 +17,7 @@ public class KioskController {
 
     private final KioskService service;
     private final com.example.QLPT.TheThongMinh.MayQuet.MayQuetService mayQuet;
+    private final com.example.QLPT.TheThongMinh.BaoMat.CardSecureChannel secure;
     private static final String THIET_BI = "KIOSK-TERMINAL";
 
     @GetMapping("/poll")
@@ -57,7 +58,7 @@ public class KioskController {
     public ResponseEntity<?> borrow(@RequestBody com.example.QLPT.TheThongMinh.MayQuet.MayQuetDTO.ItemRequest req) {
         return run(() -> {
             service.requireInReader(req == null ? null : req.getCardUid());
-            return mayQuet.borrow(req, THIET_BI);
+            return secure.exclusive(() -> mayQuet.borrow(req, THIET_BI)); // trọn giao dịch trong khóa đầu đọc (#74)
         });
     }
 
@@ -65,7 +66,7 @@ public class KioskController {
     public ResponseEntity<?> giveBack(@RequestBody com.example.QLPT.TheThongMinh.MayQuet.MayQuetDTO.ItemRequest req) {
         return run(() -> {
             service.requireInReader(req == null ? null : req.getCardUid());
-            return mayQuet.giveBack(req, THIET_BI);
+            return secure.exclusive(() -> mayQuet.giveBack(req, THIET_BI)); // trọn giao dịch trong khóa đầu đọc (#74)
         });
     }
 
@@ -76,7 +77,7 @@ public class KioskController {
 
     @PostMapping("/wallet/execute")
     public ResponseEntity<?> walletExecute(@RequestBody KioskDTO.WalletExecuteRequest req) {
-        return run(() -> service.executeWallet(req));
+        return run(() -> secure.exclusive(() -> service.executeWallet(req)));
     }
 
     private static ResponseEntity<?> run(Supplier<?> action) {
