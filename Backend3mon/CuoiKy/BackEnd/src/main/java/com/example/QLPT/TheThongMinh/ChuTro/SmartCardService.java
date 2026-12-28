@@ -232,6 +232,14 @@ public class SmartCardService {
         LocalDate expiry = req.getExpiryDate() != null ? req.getExpiryDate()
                 : (contract.getEndDate() != null ? contract.getEndDate() : issued.plusYears(1));
         if (expiry.isBefore(issued)) throw new IllegalArgumentException("Hạn sử dụng phải sau ngày đăng ký");
+        // Trước đây nhận cả ngày cấp năm 2030, hạn 31/12/2999 => ghi sai lên chip (nhật ký kiểm thử #81)
+        if (issued.isAfter(LocalDate.now())) throw new IllegalArgumentException("Ngày cấp thẻ không được ở tương lai");
+        if (issued.isBefore(LocalDate.now().minusYears(1))) throw new IllegalArgumentException("Ngày cấp thẻ không được quá 1 năm trước");
+        LocalDate hanToiDa = contract.getEndDate() != null ? contract.getEndDate() : issued.plusYears(5);
+        if (expiry.isAfter(hanToiDa)) {
+            throw new IllegalArgumentException("Hạn thẻ không được sau " + (contract.getEndDate() != null
+                    ? "ngày kết thúc hợp đồng " + hanToiDa.format(CARD_DATE) : "5 năm kể từ ngày cấp"));
+        }
 
         // 3. Đổi chủ phòng: thu hồi thẻ cũ của phòng, ghi nhận chủ cũ để app dọn cache sau 30 ngày
         Long previousOwner = null;
