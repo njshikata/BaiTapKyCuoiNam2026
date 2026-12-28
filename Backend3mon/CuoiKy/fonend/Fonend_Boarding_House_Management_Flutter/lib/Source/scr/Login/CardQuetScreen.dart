@@ -28,6 +28,13 @@ class _CardQuetScreenState extends State<CardQuetScreen> {
 
   Timer? _pollTimer;
   bool _polling = false;
+
+  // Phiên trạm tự kết thúc khi RÚT THẺ hoặc BỎ ĐI (không thao tác 60 giây). Trước đây phiên (họ tên, ảnh, số dư,
+  // PIN đã nhập) giữ nguyên tới khi bấm "Hoàn tất / Rút thẻ": người kế tiếp mở tủ / mượn đồ bằng PIN của người trước.
+  static const Duration _hanRanh = Duration(seconds: 60);
+  Timer? _idleTimer;
+  Timer? _presenceTimer;
+  bool _dangKiemThe = false;
   int _lastTapId = 0;
 
   KioskScanResult? _scanned;
@@ -38,12 +45,15 @@ class _CardQuetScreenState extends State<CardQuetScreen> {
   @override
   void initState() {
     super.initState();
+    _pinCtrl.addListener(_conHoatDong); // gõ PIN bằng bàn phím hệ thống cũng là đang thao tác
     _startListeningReader();
   }
 
   @override
   void dispose() {
     _pollTimer?.cancel();
+    _idleTimer?.cancel();
+    _presenceTimer?.cancel();
     _pinCtrl.dispose();
     super.dispose();
   }
@@ -74,6 +84,7 @@ class _CardQuetScreenState extends State<CardQuetScreen> {
         _error = null;
         _pinCtrl.clear();
       });
+      _batDauPhien();
     } catch (e) {
       _toast(e.toString().replaceFirst('Exception: ', ''), error: true);
     } finally {
@@ -103,12 +114,59 @@ class _CardQuetScreenState extends State<CardQuetScreen> {
           _error = null;
           _pinCtrl.clear();
         });
+        _batDauPhien();
       }
     } catch (_) {
       // Bỏ qua lỗi mạng tạm thời giữa các nhịp poll
     } finally {
       _polling = false;
     }
+  }
+
+  void _batDauPhien() {
+    _conHoatDong();
+    _presenceTimer?.cancel();
+    _presenceTimer = Timer.periodic(const Duration(seconds: 3), (_) => _kiemTheConTrenDauDoc());
+  }
+
+  /// Có thao tác trên màn hình => tính lại hạn rảnh.
+  void _conHoatDong() {
+    if (_scanned == null) return;
+    _idleTimer?.cancel();
+    _idleTimer = Timer(_hanRanh, () {
+      if (!mounted || _scanned == null) return;
+      if (_loading) { _conHoatDong(); return; } // đang giao dịch dở: chờ xong
+      _ketThucPhien('Hết phiên do không thao tác – vui lòng quẹt lại thẻ');
+    });
+  }
+
+  /// Thẻ đã rút (hoặc đổi thẻ khác) => kết thúc phiên. Lỗi mạng (mã 0) không kết thúc phiên.
+  Future<void> _kiemTheConTrenDauDoc() async {
+    final dangCo = _scanned;
+    if (dangCo == null || _loading || _dangKiemThe || !mounted) return;
+    _dangKiemThe = true;
+    try {
+      final now = await CardQuetAPI.scan();
+      if (!mounted || _scanned == null) return;
+      if (now.cardUid.toUpperCase() != dangCo.cardUid.toUpperCase()) {
+        _ketThucPhien('Đã đổi thẻ trên đầu đọc – phiên trước đã kết thúc');
+      }
+    } on CardApiException catch (e) {
+      if (mounted && _scanned != null && e.statusCode >= 400 && e.statusCode < 500) {
+        _ketThucPhien('Thẻ đã được rút – phiên đã kết thúc');
+      }
+    } catch (_) {
+      // lỗi khác: thử lại nhịp sau
+    } finally {
+      _dangKiemThe = false;
+    }
+  }
+
+  void _ketThucPhien(String thongBao) {
+    if (!mounted) return;
+    Navigator.of(context).popUntil((r) => r is! PopupRoute); // đóng hộp thoại đang mở của phiên cũ
+    _resetSession();
+    _toast(thongBao);
   }
 
   void _toast(String msg, {bool error = false}) {
@@ -311,33 +369,59 @@ class _CardQuetScreenState extends State<CardQuetScreen> {
       }
       return;
     }
-    if (mounted) setState(() => _loading = false);
+    if (!mounted) return;
+    setState(() => _loading = false);
 
     final otpCtrl = TextEditingController();
+    final pinLaiCtrl = TextEditingController();
     String? loiOtp;
-    final payOk = !ticket.otpRequired ? true : await showDialog<bool>(
+    String? loiPin;
+    // Thanh toán LUÔN nhập lại PIN (kể cả khi người thuê tắt OTP) – trước đây trạm trừ tiền bằng PIN đã nhập lúc đọc
+    // thẻ, nên ai đứng vào phiên chưa kết thúc cũng thanh toán được mà không cần PIN.
+    final payOk = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
       builder: (ctx) => StatefulBuilder(builder: (ctx, setD) => AlertDialog(
-        title: const Text('Nhập Mã Xác Nhận OTP'),
+        title: Text(ticket.otpRequired ? 'Nhập Mã OTP Và PIN' : 'Nhập Lại PIN Để Thanh Toán'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(ticket.message ?? 'Mã 6 số đã gửi về app người thuê.',
+            Text(ticket.otpRequired
+                    ? (ticket.message ?? 'Mã 6 số đã gửi về app người thuê.')
+                    : 'Thanh toán ${_tien(amount)} – nhập lại PIN thẻ để xác nhận.',
                 style: const TextStyle(fontSize: 13)),
             const SizedBox(height: 12),
+            if (ticket.otpRequired) ...[
+              TextField(
+                controller: otpCtrl,
+                keyboardType: TextInputType.number,
+                maxLength: 6,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                onChanged: (_) => setD(() => loiOtp = null),
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, letterSpacing: 6),
+                decoration: InputDecoration(
+                  labelText: 'Mã OTP',
+                  hintText: '000000',
+                  counterText: '',
+                  errorText: loiOtp,
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 10),
+            ],
             TextField(
-              controller: otpCtrl,
+              controller: pinLaiCtrl,
               keyboardType: TextInputType.number,
-              maxLength: 6,
+              obscureText: true,
+              maxLength: 8,
               inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              onChanged: (_) => setD(() => loiOtp = null),
+              onChanged: (_) => setD(() => loiPin = null),
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, letterSpacing: 6),
               decoration: InputDecoration(
-                hintText: '000000',
+                labelText: 'PIN thẻ',
                 counterText: '',
-                errorText: loiOtp,
+                errorText: loiPin,
                 border: const OutlineInputBorder(),
               ),
             ),
@@ -347,8 +431,12 @@ class _CardQuetScreenState extends State<CardQuetScreen> {
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Hủy')),
           ElevatedButton(
             onPressed: () {
-              if (!RegExp(r'^\d{6}$').hasMatch(otpCtrl.text.trim())) {
+              if (ticket.otpRequired && !RegExp(r'^\d{6}$').hasMatch(otpCtrl.text.trim())) {
                 setD(() => loiOtp = 'Mã xác nhận gồm 6 chữ số');
+                return;
+              }
+              if (!RegExp(r'^\d{4,8}$').hasMatch(pinLaiCtrl.text.trim())) {
+                setD(() => loiPin = 'PIN gồm 4 đến 8 chữ số');
                 return;
               }
               Navigator.pop(ctx, true);
@@ -366,8 +454,8 @@ class _CardQuetScreenState extends State<CardQuetScreen> {
         cardUid: _scanned!.cardUid,
         amount: amount,
         requestId: ticket.requestId,
-        otp: otpCtrl.text.trim(),
-        pin: _verifiedPin,
+        otp: ticket.otpRequired ? otpCtrl.text.trim() : '',
+        pin: pinLaiCtrl.text.trim(),
         description: descCtrl.text.trim(),
       );
       if (!mounted) return;
@@ -386,6 +474,8 @@ class _CardQuetScreenState extends State<CardQuetScreen> {
   }
 
   void _resetSession() {
+    _idleTimer?.cancel();
+    _presenceTimer?.cancel();
     setState(() {
       _scanned = null;
       _chipInfo = null;
@@ -398,7 +488,10 @@ class _CardQuetScreenState extends State<CardQuetScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      Listener(onPointerDown: (_) => _conHoatDong(), child: _manHinh(context));
+
+  Widget _manHinh(BuildContext context) {
     return Scaffold(
       backgroundColor: const Color(0xFF0F172A),
       appBar: AppBar(
