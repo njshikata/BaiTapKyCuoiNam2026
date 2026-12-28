@@ -209,7 +209,7 @@ class _PerfLabScreenState extends State<PerfLabScreen> {
         ),
       ]),
       const SizedBox(height: 4),
-      Text('Sinh lại sẽ thay thế bộ demo cũ. Mật khẩu người thuê demo: 123456.',
+      Text('Sinh lại sẽ thay thế bộ demo cũ.',
           style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
     ]);
   }
