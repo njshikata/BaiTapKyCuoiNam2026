@@ -1,6 +1,8 @@
 // Đường dẫn: lib/Source/api/Card_quet/Card_quetAPI.dart
 
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'package:qlpt_frontend/Source/api/API_total.dart';
 import 'package:qlpt_frontend/Source/api/SmartCard/SmartCardAPI.dart' show CardHttp;
@@ -101,21 +103,27 @@ class CardQuetAPI {
   }
 
   // ============================ HTTP (Chỉ dùng publicHeaders) ============================
-  static Future<dynamic> _get(String path) async {
-    final res = await http
-        .get(Uri.parse('${ApiTotal.baseUrl}$path'), headers: ApiTotal.publicHeaders)
-        .timeout(_timeout);
-    return CardHttp.handle(res.statusCode, res.bodyBytes);
+  // Lỗi mạng đổi thành câu tiếng Việt như CardHttp.send: trước đây trạm hiện nguyên văn
+  // "TimeoutException after 0:00:25.000000…" / "ClientException with SocketException… uri=http://…".
+  static Future<dynamic> _mang(Future<http.Response> Function() goi) async {
+    try {
+      final res = await goi().timeout(_timeout);
+      return await CardHttp.handle(res.statusCode, res.bodyBytes);
+    } on TimeoutException {
+      throw CardApiException(0, 'Máy chủ không phản hồi (quá ${_timeout.inSeconds} giây) – đầu đọc có thể đang bận, hãy thử lại');
+    } on SocketException {
+      throw CardApiException(0, 'Không kết nối được máy chủ. Kiểm tra mạng / server đã bật chưa');
+    } on http.ClientException {
+      throw CardApiException(0, 'Mất kết nối tới máy chủ, hãy thử lại');
+    }
   }
 
-  static Future<dynamic> _post(String path, Map<String, dynamic> body) async {
-    final res = await http
-        .post(
-      Uri.parse('${ApiTotal.baseUrl}$path'),
-      headers: ApiTotal.publicHeaders,
-      body: jsonEncode(body),
-    )
-        .timeout(_timeout);
-    return CardHttp.handle(res.statusCode, res.bodyBytes);
-  }
+  static Future<dynamic> _get(String path) =>
+      _mang(() => http.get(Uri.parse('${ApiTotal.baseUrl}$path'), headers: ApiTotal.publicHeaders));
+
+  static Future<dynamic> _post(String path, Map<String, dynamic> body) => _mang(() => http.post(
+        Uri.parse('${ApiTotal.baseUrl}$path'),
+        headers: ApiTotal.publicHeaders,
+        body: jsonEncode(body),
+      ));
 }
