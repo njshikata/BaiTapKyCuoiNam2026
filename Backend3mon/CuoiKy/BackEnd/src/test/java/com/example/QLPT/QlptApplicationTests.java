@@ -195,8 +195,12 @@ class QlptApplicationTests {
         // Thiếu ngày sinh / ảnh chân dung (thẻ cần) => bị từ chối
         mvc.perform(post("/api/landlady/users").with(user(landlord).roles("LANDLORD")).contentType("application/json")
                 .content(json.writeValueAsBytes(Map.of("email", UUID.randomUUID() + "@test.test", "fullName", "No photo")))).andExpect(status().isBadRequest());
+        // Không gửi mật khẩu => 400 (trước đây tự đặt "123456" – nhật ký kiểm thử #77)
+        mvc.perform(post("/api/landlady/users").with(user(landlord).roles("LANDLORD")).contentType("application/json")
+                .content(json.writeValueAsBytes(Map.of("email", UUID.randomUUID() + "@test.test", "fullName", "No password",
+                        "dateOfBirth", "1999-01-02", "hometown", "Ha Noi", "photoBase64", PORTRAIT)))).andExpect(status().isBadRequest());
         var tenant = call("POST", "/api/landlady/users", Map.of("email", UUID.randomUUID() + "@test.test", "fullName", "New tenant",
-                "dateOfBirth", "1999-01-02", "hometown", "Ha Noi", "photoBase64", PORTRAIT), landlord, "LANDLORD");
+                "password", "Thue@2026", "dateOfBirth", "1999-01-02", "hometown", "Ha Noi", "photoBase64", PORTRAIT), landlord, "LANDLORD");
         assertThat(tenant.get("hasPhoto").asBoolean()).isTrue();
         assertThat(tenant.get("dateOfBirth").asText()).isEqualTo("1999-01-02");
         assertThat(tenant.has("photoBase64")).isFalse();
