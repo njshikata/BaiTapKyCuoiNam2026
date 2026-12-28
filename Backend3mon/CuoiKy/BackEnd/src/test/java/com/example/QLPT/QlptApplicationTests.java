@@ -191,6 +191,26 @@ class QlptApplicationTests {
             java.nio.file.Files.deleteIfExists(java.nio.file.Path.of("uploads/meters", imageUrl.substring(imageUrl.lastIndexOf('/') + 1)));
         }
     }
+    /** Dịch vụ chủ trọ tự thêm là của riêng chủ trọ đó (trước đây mọi chủ trọ dùng chung + tự gán vào phòng người khác). */
+    @Test void catalogServicesArePerLandlord() throws Exception {
+        String other = UUID.randomUUID() + "@landlord.test";
+        users.saveAndFlush(User.builder().email(other).password("unused").role(Enum.Role.LANDLORD).status(Enum.UserStatus.ACTIVE).build());
+        String gym = "Gym-" + UUID.randomUUID();
+        call("POST", "/api/landlord/room-services/catalog", Map.of("name", gym, "unit", "month", "defaultPrice", 500000), landlord, "LANDLORD");
+        long gymId = 0;
+        for (var s : call("GET", "/api/landlord/room-services/catalog", null, landlord, "LANDLORD")) if (gym.equals(s.get("name").asText())) gymId = s.get("id").asLong();
+        assertThat(gymId).isPositive();
+        for (var s : call("GET", "/api/landlord/room-services/catalog", null, other, "LANDLORD")) assertThat(s.get("name").asText()).isNotEqualTo(gym);
+        // Chủ trọ khác: phòng không bị tự gán, không gán tay được, và tự tạo trùng tên được
+        call("POST", "/api/landlord/manage/properties", Map.of("name", "Other house", "address", "Other address", "billingDay", 1, "paymentDeadlineDay", 10), other, "LANDLORD");
+        long op = properties.findByLandlordIdAndDeletedAtIsNull(users.findByEmail(other).orElseThrow().getId()).getFirst().getId();
+        call("POST", "/api/landlord/manage/rooms", Map.of("propertyId", op, "roomNumber", "O1", "area", 20, "maxCapacity", 2, "basePrice", 1000000), other, "LANDLORD");
+        long or = rooms.findByPropertyId(op).getFirst().getId();
+        for (var s : call("GET", "/api/landlord/room-services/room/" + or, null, other, "LANDLORD").get("services")) assertThat(s.get("serviceId").asLong()).isNotEqualTo(gymId);
+        mvc.perform(post("/api/landlord/room-services/room/" + or).with(user(other).roles("LANDLORD")).contentType("application/json")
+                .content(json.writeValueAsBytes(Map.of("serviceId", gymId)))).andExpect(status().is4xxClientError());
+        call("POST", "/api/landlord/room-services/catalog", Map.of("name", gym, "unit", "month", "defaultPrice", 300000), other, "LANDLORD");
+    }
     @Test void catalogAndUserManagementAndAlternativeRentalRoutes() throws Exception {
         // Thiếu ngày sinh / ảnh chân dung (thẻ cần) => bị từ chối
         mvc.perform(post("/api/landlady/users").with(user(landlord).roles("LANDLORD")).contentType("application/json")

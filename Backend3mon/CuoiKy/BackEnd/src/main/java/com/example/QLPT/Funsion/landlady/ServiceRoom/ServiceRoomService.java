@@ -9,6 +9,7 @@ import com.example.QLPT.Enity.Payment;
 import com.example.QLPT.Enity.Room;
 import com.example.QLPT.Enity.RoomService;
 import com.example.QLPT.Enity.Service;
+import com.example.QLPT.Enity.User;
 import com.example.QLPT.Enity.UtilityReading;
 import com.example.QLPT.Repository.ContractRepository;
 import com.example.QLPT.Repository.InvoiceRepository;
@@ -61,7 +62,7 @@ public class ServiceRoomService {
     }
 
     public List<ServiceRoomDTO.CatalogResponse> getAllAvailableServices() {
-        return serviceRepository.findAll().stream().map(service ->
+        return serviceRepository.findVisibleTo(soHuu.nguoiDangNhap().getId()).stream().map(service ->
                 ServiceRoomDTO.CatalogResponse.builder()
                         .id(service.getId())
                         .name(service.getName())
@@ -73,13 +74,15 @@ public class ServiceRoomService {
 
     public void createCatalogService(ServiceRoomDTO.CreateCatalogRequest request) {
         String ten = request.getName().trim().replaceAll("\\s+", " ");
-        if (serviceRepository.existsByNameIgnoreCase(ten)) {
+        User toi = soHuu.nguoiDangNhap();
+        if (serviceRepository.findVisibleTo(toi.getId()).stream().anyMatch(s -> ten.equalsIgnoreCase(s.getName()))) {
             throw new RuntimeException("Dịch vụ \"" + ten + "\" đã có trong danh mục!");
         }
         Service newService = Service.builder()
                 .name(ten)
                 .unit(request.getUnit().trim())
                 .defaultPrice(request.getDefaultPrice())
+                .landlord(toi)
                 .createdAt(LocalDateTime.now())
                 .build();
         serviceRepository.save(newService);
@@ -90,7 +93,7 @@ public class ServiceRoomService {
         Room room = roomRepository.findById(roomId)
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy phòng!"));
 
-        List<Service> allCatalogServices = serviceRepository.findAll();
+        List<Service> allCatalogServices = serviceRepository.findVisibleTo(room.getProperty().getLandlord().getId());
         List<RoomService> existingRoomServices = roomServiceRepository.findByRoomId(roomId);
         List<Long> existingServiceIds = existingRoomServices.stream()
                 .map(rs -> rs.getService().getId())
@@ -258,7 +261,7 @@ public class ServiceRoomService {
         }
 
         // Giá dịch vụ cố định (trừ điện/nước) của từng phòng; dịch vụ chưa gán thì dùng giá mặc định
-        List<Service> catalog = serviceRepository.findAll();
+        List<Service> catalog = serviceRepository.findVisibleTo(rooms.get(0).getProperty().getLandlord().getId());
         java.util.Map<Long, java.util.Map<Long, RoomService>> rsByRoom = roomServiceRepository.findByRoomIds(roomIds).stream()
                 .collect(Collectors.groupingBy(rs -> rs.getRoom().getId(),
                         Collectors.toMap(rs -> rs.getService().getId(), rs -> rs, (a, b) -> a)));
@@ -353,7 +356,9 @@ public class ServiceRoomService {
             throw new RuntimeException("Phòng này đã được đăng ký dịch vụ này rồi!");
         }
         Room room = roomRepository.findById(roomId).orElseThrow(() -> new RuntimeException("Không tìm thấy phòng!"));
-        Service service = serviceRepository.findById(request.getServiceId()).orElseThrow(() -> new RuntimeException("Dịch vụ không tồn tại!"));
+        Service service = serviceRepository.findById(request.getServiceId())
+                .filter(s -> s.getLandlord() == null || s.getLandlord().getId().equals(room.getProperty().getLandlord().getId()))
+                .orElseThrow(() -> new RuntimeException("Dịch vụ không tồn tại!"));
 
         RoomService roomService = RoomService.builder().room(room).service(service).customPrice(request.getCustomPrice()).build();
         roomServiceRepository.save(roomService);
