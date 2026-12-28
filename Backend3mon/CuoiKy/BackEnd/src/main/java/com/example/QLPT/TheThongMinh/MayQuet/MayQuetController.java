@@ -21,6 +21,7 @@ public class MayQuetController {
 
     private final MayQuetService service;
     private final com.example.QLPT.TheThongMinh.MaCua.DoorCodeService doorCode;
+    private final com.example.QLPT.TheThongMinh.BaoMat.CardSecureChannel secure;
 
     @GetMapping("/cards")
     public ResponseEntity<?> cards() {
@@ -30,7 +31,10 @@ public class MayQuetController {
     /** Trạng thái đầu đọc: máy quẹt dò để biết vừa cắm / rút thẻ. */
     @GetMapping("/reader")
     public ResponseEntity<?> reader() {
-        return run(service::reader);
+        // Cả giao dịch dò đầu đọc (đọc trạng thái thẻ + đồng bộ khóa server -> chip) nằm TRONG khóa đầu đọc, commit
+        // xong mới nhả: không chen giữa lúc chủ trọ đang cấp lại thẻ (nhật ký kiểm thử #70). Khóa đầu đọc luôn lấy
+        // trước khóa dòng DB – lấy ngược (FOR UPDATE rồi mới chờ đầu đọc) từng gây deadlock treo cả pool kết nối.
+        return run(() -> secure.exclusive(service::reader));
     }
 
     @GetMapping("/lockers")
