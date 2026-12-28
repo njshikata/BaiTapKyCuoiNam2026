@@ -11,6 +11,7 @@ import 'dart:typed_data';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 import 'package:qlpt_frontend/Source/api/API_total.dart';
+import 'package:qlpt_frontend/Source/api/AppApi.dart';
 import 'package:qlpt_frontend/Source/api/JsonIsolate.dart';
 
 import 'SmartCardDTO.dart';
@@ -49,7 +50,17 @@ class CardHttp {
       default:
         res = await http.post(uri, headers: headers, body: encoded ?? '{}').timeout(_timeout);
     }
+    het401(res);
     return handle(res.statusCode, res.bodyBytes);
+  }
+
+  /// 401 (token hết hạn, tài khoản bị khóa, mật khẩu đổi ở máy khác) => đăng xuất + về màn đăng nhập như AppApi /
+  /// SyncedApi. Trước đây tab Thẻ chỉ hiện lỗi và "Thử lại" mãi không được, dò OTP 5 giây/lần lỗi âm thầm mãi.
+  static void het401(http.Response res) {
+    if (res.statusCode != 401) return;
+    try {
+      AppApi.check(res);
+    } catch (_) {}
   }
 
   static Future<dynamic> handle(int status, Uint8List bytes) async {
@@ -229,6 +240,7 @@ class SmartCardAPI {
   static Future<dynamic> _sendMultipart(http.MultipartRequest req) async {
     final streamed = await req.send().timeout(const Duration(seconds: 60));
     final res = await http.Response.fromStream(streamed);
+    CardHttp.het401(res);
     return CardHttp.handle(res.statusCode, res.bodyBytes);
   }
 }

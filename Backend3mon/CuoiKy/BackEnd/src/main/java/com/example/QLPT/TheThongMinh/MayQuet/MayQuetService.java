@@ -51,6 +51,10 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class MayQuetService {
 
+    /** Khóa ghi dòng hóa đơn (SELECT … FOR UPDATE) trước khi gạch nợ – xem nhật ký kiểm thử #45. */
+    @jakarta.persistence.PersistenceContext
+    private jakarta.persistence.EntityManager em;
+
     /** Mở cổng (gộp vào/ra) · mở tủ bưu kiện của chính mình. Mượn / trả đồ đi qua /items/borrow|return (chọn từ danh mục). */
     static final Set<String> ACTIONS = Set.of("GATE_OPEN", "LOCKER_OPEN");
 
@@ -74,7 +78,7 @@ public class MayQuetService {
     private final CardCrypto crypto;
 
     /** Đơn vị tiền trên chip: 1 = 1.000đ (số dư chip tối đa 30.000 = 30 triệu). */
-    static final int DON_VI = 1000;
+    public static final int DON_VI = 1000; // 1 đơn vị trên chip = 1.000đ
     /** Hóa đơn chưa thanh toán xong. */
     private static final Set<Enum.InvoiceStatus> CHUA_TRA = Set.of(
             Enum.InvoiceStatus.UNPAID, Enum.InvoiceStatus.PARTIALLY_PAID, Enum.InvoiceStatus.OVERDUE);
@@ -250,6 +254,9 @@ public class MayQuetService {
         if (!otp.isEmpty() && !otp.matches("\\d{6}")) throw new IllegalArgumentException("Mã xác nhận (OTP) gồm 6 chữ số");
         SmartCard c = require(req.getCardUid());
         Invoice inv = hoaDonCuaThe(c, req.getInvoiceId());
+        // Khóa hóa đơn TRƯỚC khi chip trừ tiền: thu tiền mặt / SePay cùng lúc phải chờ => không thu 2 lần
+        com.example.QLPT.Config.KhoaDong.khoa(em, inv, "invoices", inv.getId());
+        if (!CHUA_TRA.contains(inv.getStatus())) throw new IllegalArgumentException("Hóa đơn vừa được thanh toán bằng hình thức khác");
         int amount = soTienChip(inv);
         CardGatewayDTO.WalletReceiptResponse r = walletService.executeViaBridge(c, "DEBIT", amount, req.getRequestId(), otp,
                 req.getPin().trim(), "Thanh toán hóa đơn điện nước kỳ " + inv.getBillingCycle() + " (HĐ #" + inv.getId() + ")",
@@ -362,6 +369,8 @@ public class MayQuetService {
         SharedItem it = itemRepository.findById(req.getItemId())
                 .filter(x -> Boolean.TRUE.equals(x.getActive()) && x.getProperty().getId().equals(c.getRoom().getProperty().getId()))
                 .orElseThrow(() -> new IllegalArgumentException("Vật dụng không có trong khu trọ của thẻ"));
+        // Khóa dòng vật dụng: 2 lượt mượn món cuối cùng gửi cùng lúc (bấm 2 lần / 2 máy) đều qua bước đếm => vượt số lượng
+        com.example.QLPT.Config.KhoaDong.khoa(em, it, "shared_items", it.getId());
         if (loanRepository.countOpenOf(it.getId()) >= it.getQuantity()) {
             throw new IllegalArgumentException("\"" + it.getName() + "\" đã được mượn hết");
         }
@@ -385,6 +394,8 @@ public class MayQuetService {
         SmartCard c = require(req.getCardUid());
         ItemLoan l = loanRepository.findOpenOfCard(c.getId()).stream().filter(x -> x.getId().equals(req.getLoanId())).findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("Thẻ này không mượn món đồ đó (hoặc đã trả)"));
+        com.example.QLPT.Config.KhoaDong.khoa(em, l, "item_loans", l.getId()); // trả 2 lần cùng lúc
+        if (l.getReturnedAt() != null) throw new IllegalArgumentException("Món đồ này đã được trả");
         String ten = l.getItem().getName();
         CardGatewayDTO.VerifyResponse v = kiosk.access(new KioskDTO.AccessRequest(c.getCardUid(), req.getPin().trim(),
                 "ITEM_RETURN", terminalId, "Trả: " + ten));
@@ -466,7 +477,7 @@ public class MayQuetService {
     /** Đổi PIN: chip tự kiểm PIN cũ (sai cũng bị trừ lượt), PIN mới 4-8 chữ số. */
     public JsonNode changePin(MayQuetDTO.ChangePinRequest req) {
         if (req == null || req.getOldPin() == null || req.getNewPin() == null) throw new IllegalArgumentException("Thiếu PIN");
-        if (!req.getNewPin().matches("\\d{4,8}")) throw new IllegalArgumentException("PIN mới phải gồm 4-8 chữ số");
+        com.example.QLPT.TheThongMinh.PinThe.CardPinService.kiemPinMoi(req.getNewPin()); // trước đây nhận cả 111111, 123456
         if (req.getNewPin().equals(req.getOldPin())) throw new IllegalArgumentException("PIN mới phải khác PIN cũ");
         SmartCard c = require(req.getCardUid());
         String deny = gateway.denyReason(c);
@@ -574,7 +585,11 @@ public class MayQuetService {
                     String ref = str(it.get("offlineRef"));
                     if (ref.isEmpty() || loanRepository.findByOfflineRef(ref).isPresent()) continue;
                     SharedItem item = itemRepository.findById(num(it.get("itemId"))).orElse(null);
-                    if (item == null) continue;
+                    // như mượn online: chỉ đồ của khu trọ có phòng của thẻ (trước đây ghi được mượn đồ của khu khác)
+                    if (item == null || c.getRoom() == null || !item.getProperty().getId().equals(c.getRoom().getProperty().getId())) {
+                        canhBao.add("Bỏ qua mượn offline " + ref + ": vật dụng #" + num(it.get("itemId")) + " không thuộc khu trọ của thẻ " + c.getCardUid());
+                        continue;
+                    }
                     loanRepository.save(ItemLoan.builder().item(item).card(c).tenantId(c.getTenant().getId())
                             .borrowedAt(thoiDiem(at)).borrowDevice(terminalId + " (offline)").offlineRef(ref).build());
                     logOffline(c, Enum.CardAccessAction.ITEM_BORROW, terminalId, "Mượn: " + item.getName(), at);
@@ -614,6 +629,7 @@ public class MayQuetService {
                 CardCrypto.INS_PAY_PIN, amount, balance, counter, str(it.get("receiptSignatureHex")));
         Long invoiceId = num(it.get("invoiceId"));
         Invoice inv = invoiceRepository.findById(invoiceId).orElse(null);
+        if (inv != null) com.example.QLPT.Config.KhoaDong.khoa(em, inv, "invoices", inv.getId());
         String moTa = "Trả hóa đơn OFFLINE bằng PIN" + (inv == null ? "" : " kỳ " + inv.getBillingCycle()) + " (HĐ #" + invoiceId + ") lúc " + at;
         var tx = cardTxRepository.save(com.example.QLPT.Enity.CardTransaction.builder()
                 .card(c).tenantId(c.getTenant().getId()).type(Enum.CardTransactionType.DEBIT).amount(amount).balanceAfter(balance)
@@ -622,6 +638,7 @@ public class MayQuetService {
                 .performedBy("Máy quẹt " + terminalId + " (offline)").build());
         if (!hopLe) return "Biên lai HĐ #" + invoiceId + " của thẻ " + c.getCardUid() + " có chữ ký chip SAI – không gạch nợ";
         c.setLastKnownBalance(balance);
+        c.setLastSeenAt(java.time.LocalDateTime.now());
         if (inv == null || !CHUA_TRA.contains(inv.getStatus())) {
             return "HĐ #" + invoiceId + " đã được trả trước đó – thẻ " + c.getCardUid() + " bị trừ " + amount * 1000L + "đ, cần hoàn tiền";
         }

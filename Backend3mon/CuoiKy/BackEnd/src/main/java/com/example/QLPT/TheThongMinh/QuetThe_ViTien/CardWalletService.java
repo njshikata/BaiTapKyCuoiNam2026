@@ -34,6 +34,11 @@ public class CardWalletService {
         CardOtpService.validateAmount(amount);
         String reason = gateway.denyReason(card);
         if (reason != null) throw new IllegalArgumentException(reason);
+        // Số dư server biết (biên lai chip hợp lệ gần nhất) chỉ có thể CAO hơn số dư thật (trả offline làm giảm) -> nếu
+        // vượt cả số này thì chắc chắn chip từ chối. Trước đây vẫn gửi OTP về điện thoại cho giao dịch chắc chắn thất bại.
+        if (t == Enum.CardTransactionType.DEBIT && card.getLastKnownBalance() != null && amount > card.getLastKnownBalance()) {
+            throw new IllegalArgumentException("Số dư thẻ không đủ (còn " + String.format("%,d", card.getLastKnownBalance() * 1000L).replace(',', '.') + "đ)");
+        }
 
         // Nạp tiền LUÔN cần OTP. Thanh toán: theo cài đặt của người thuê (mặc định bật)
         boolean needOtp = t == Enum.CardTransactionType.CREDIT || !Boolean.FALSE.equals(card.getPaymentOtpRequired());
@@ -136,6 +141,8 @@ public class CardWalletService {
                 nonceHex, ins(type), amount, newBalance, txCounter, signature);
         if (macValid) {
             card.setLastKnownBalance(newBalance);
+            // "Dùng lần cuối" trước đây chỉ tính lần ra vào; thanh toán / nạp ví bằng thẻ cũng là dùng thẻ
+            card.setLastSeenAt(java.time.LocalDateTime.now());
         }
         CardTransaction tx = txRepository.save(CardTransaction.builder()
                 .card(card).tenantId(card.getTenant().getId()).type(type).amount(amount).balanceAfter(newBalance)

@@ -99,10 +99,15 @@ public class CardGatewayService {
         // PIN được kiểm NGAY TRÊN CHIP: chip chỉ ký challenge khi vừa nhập đúng PIN (1 PIN = 1 lần ký).
         // Giữ khóa kênh để không request nào chen vào giữa "nhập PIN" và "ký".
         return secure.exclusive(() -> {
+            goKhoaChipDaMoTrenServer(card);
             try {
                 bridge.verifyPin(card.getCardUid(), pin);
             } catch (CardBridgeException e) {
                 if (e.getPinTriesRemaining() == null && e.getSw() == null) throw e;
+                if ("6984".equalsIgnoreCase(String.valueOf(e.getSw()))) {
+                    // Chip đang ở trạng thái KHÓA (không phải PIN sai): trước đây vẫn báo "Sai mã PIN" dù PIN đúng
+                    return pinFailed(card, act, device, note, null, "Thẻ đang bị khóa trong chip – liên hệ chủ trọ để mở khóa");
+                }
                 return pinFailed(card, act, device, note, e.getPinTriesRemaining());
             }
             CardGatewayDTO.ChallengeResponse ch = issueChallenge(CardGatewayDTO.ChallengeRequest.builder()
@@ -120,11 +125,32 @@ public class CardGatewayService {
         return pinFailed(card, parseAction(req.getAction()), trim(req.getDeviceId(), 64), req.getNote(), req.getPinTriesRemaining());
     }
 
+    /**
+     * Chủ trọ vừa MỞ KHÓA thẻ (server ACTIVE + cờ chờ gỡ) mà chip chưa kịp đồng bộ (máy quẹt gỡ ở lần dò đầu đọc
+     * kế tiếp): gỡ ngay bằng lệnh server ký trước khi kiểm PIN, nếu không người thuê quẹt liền sẽ bị từ chối.
+     * Gọi trong khóa đầu đọc.
+     */
+    private void goKhoaChipDaMoTrenServer(SmartCard card) {
+        // Đọc lại SAU khi có khóa đầu đọc: bản `card` của người gọi có thể đã cũ (chủ trọ vừa khóa lại) – lưu bản cũ
+        // sẽ ghi đè cả dòng, biến thẻ LOCKED thành ACTIVE
+        SmartCard f = cardRepository.findById(card.getId()).orElse(null);
+        if (f == null || f.getStatus() != Enum.CardStatus.ACTIVE || !Boolean.TRUE.equals(f.getPinUnblockPending())) return;
+        String u = f.getCardUid();
+        secure.admin(u, CardCrypto.INS_UNBLOCK_PIN, payload -> bridge.adminPin(u, false, payload));
+        f.setPinUnblockPending(false);
+        cardRepository.save(f);
+    }
+
     private CardGatewayDTO.VerifyResponse pinFailed(SmartCard card, Enum.CardAccessAction action, String deviceId,
                                                     String note, Integer triesLeft) {
         String message = triesLeft != null && triesLeft <= 0
                 ? "Thẻ đã bị khóa PIN do nhập sai quá nhiều lần – liên hệ chủ trọ"
                 : "Sai mã PIN" + (triesLeft == null ? "" : " (còn " + triesLeft + " lần)");
+        return pinFailed(card, action, deviceId, note, triesLeft, message);
+    }
+
+    private CardGatewayDTO.VerifyResponse pinFailed(SmartCard card, Enum.CardAccessAction action, String deviceId,
+                                                    String note, Integer triesLeft, String message) {
         CardAccessLog log = logRepository.save(CardAccessLog.builder()
                 .card(card).tenantId(card.getTenant().getId()).action(action).deviceId(deviceId)
                 .granted(false).reason(message).note(trim(note, 200)).build());

@@ -24,6 +24,7 @@ import java.util.function.Supplier;
 public class SmartCardController {
 
     private final SmartCardService service;
+    private final com.example.QLPT.TheThongMinh.BaoMat.CardSecureChannel secure;
     private final ObjectMapper mapper;
 
     // ============================ DANH SÁCH / CHI TIẾT ============================
@@ -107,7 +108,7 @@ public class SmartCardController {
     public ResponseEntity<?> issueAuto(@RequestBody SmartCardDTO.IssueRequest req) {
         SmartCardDTO.IssueRequest only = new SmartCardDTO.IssueRequest();
         only.setRoomId(req == null ? null : req.getRoomId());
-        return run(() -> service.issue(only, null));
+        return run(() -> secure.exclusive(() -> service.issue(only, null)));
     }
 
     /** Ghi lại hồ sơ người thuê hiện tại (tên, ngày sinh, ảnh) xuống chip. */
@@ -121,7 +122,9 @@ public class SmartCardController {
     @PostMapping(value = "/issue", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<?> issue(@RequestPart("data") String data,
                                    @RequestPart(value = "photo", required = false) MultipartFile photo) {
-        return run(() -> service.issue(parse(data, SmartCardDTO.IssueRequest.class), photo));
+        // Cả giao dịch cấp thẻ nằm trong khóa đầu đọc (commit xong mới nhả) => máy quẹt đang dò không đọc phải trạng thái
+        // REVOKED cũ rồi ghi KHÓA xuống chip vừa cấp lại (nhật ký kiểm thử #70)
+        return run(() -> secure.exclusive(() -> service.issue(parse(data, SmartCardDTO.IssueRequest.class), photo)));
     }
 
     @PutMapping("/{id}/info")

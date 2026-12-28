@@ -50,8 +50,22 @@ class CardDialogs {
       };
 
   /// Nhập PIN 4-8 số. Trả null nếu hủy.
-  static Future<String?> askPin(BuildContext context, {String title = 'Nhập mã PIN của thẻ', String? message}) =>
-      showDialog<String>(context: context, builder: (_) => _PinDialog(title: title, message: message));
+  /// [validate]: kiểm thêm ngay trong hộp thoại (trả câu báo lỗi, null = hợp lệ).
+  static Future<String?> askPin(BuildContext context,
+          {String title = 'Nhập mã PIN của thẻ', String? message, String? Function(String)? validate}) =>
+      showDialog<String>(context: context, builder: (_) => _PinDialog(title: title, message: message, validate: validate));
+
+  /// Giống DoorCodeService.maYeu phía server: toàn 1 chữ số hoặc dãy liên tiếp tăng/giảm (1234, 987654, 8901).
+  static bool pinYeu(String p) {
+    if (p.split('').toSet().length == 1) return true;
+    var tang = true, giam = true;
+    for (var i = 1; i < p.length; i++) {
+      final d = p.codeUnitAt(i) - p.codeUnitAt(i - 1);
+      if (d != 1 && d != -9) tang = false;
+      if (d != -1 && d != 9) giam = false;
+    }
+    return tang || giam;
+  }
 
   /// Nhập số tiền (1 - 30.000 theo giới hạn ví trên chip) + ghi chú.
   static Future<({int amount, String? note})?> askAmount(BuildContext context, {required String title}) =>
@@ -160,8 +174,9 @@ class _DigitsField extends StatelessWidget {
 class _PinDialog extends StatefulWidget {
   final String title;
   final String? message;
+  final String? Function(String)? validate;
 
-  const _PinDialog({required this.title, this.message});
+  const _PinDialog({required this.title, this.message, this.validate});
 
   @override
   State<_PinDialog> createState() => _PinDialogState();
@@ -180,6 +195,11 @@ class _PinDialogState extends State<_PinDialog> {
   void _submit() {
     if (_ctrl.text.length < 4) {
       setState(() => _error = 'PIN gồm 4 - 8 chữ số');
+      return;
+    }
+    final loi = widget.validate?.call(_ctrl.text);
+    if (loi != null) {
+      setState(() => _error = loi);
       return;
     }
     Navigator.pop(context, _ctrl.text);

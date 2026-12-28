@@ -50,7 +50,10 @@ class ResidentCardView extends StatelessWidget {
         : const [Color(0xFF1B5E20), Color(0xFF43A047)];
     final statusText = c.expired ? 'Hết hạn' : CardDialogs.statusLabel(c.status);
 
-    return AspectRatio(
+    // Trên tablet thẻ từng bị kéo hết chiều ngang (~960 px cao, chữ nằm 1 góc) => giới hạn bề rộng như thẻ thật
+    return Center(child: ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 560),
+      child: AspectRatio(
       aspectRatio: 1.586, // tỉ lệ thẻ ngân hàng chuẩn ISO 7810
       child: Container(
         padding: const EdgeInsets.all(16),
@@ -123,7 +126,7 @@ class ResidentCardView extends StatelessWidget {
           ]),
         ),
       ),
-    );
+    )));
   }
 
   /// Ảnh bị ẩn (chưa đọc chip bằng PIN).
@@ -183,8 +186,11 @@ class ResidentCardView extends StatelessWidget {
         ]),
       );
 
-  /// "ABCDEF0123456789" -> "ABCD EF01 2345 6789"
+  /// "ABCDEF0123456789" -> "ABCD EF01 2345 6789".
+  /// UID dạng mới đã có dấu gạch ("00555627122026-QLPT-18E3E356-0111E66B"): tách theo dấu gạch, không cắt 4 ký tự
+  /// (trước đây ra "0055 5627 1220 26-Q LPT- 18E3 …").
   static String _groupUid(String uid) {
+    if (uid.contains('-')) return uid.split('-').where((p) => p.isNotEmpty).join('  ');
     final b = StringBuffer();
     for (var i = 0; i < uid.length; i++) {
       if (i > 0 && i % 4 == 0) b.write(' ');
@@ -309,7 +315,8 @@ class CardHistoryScreen<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        appBar: AppBar(backgroundColor: Colors.green, foregroundColor: Colors.white, title: Text(title)),
+        appBar: AppBar(backgroundColor: Colors.green, foregroundColor: Colors.white,
+            titleTextStyle: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: Colors.white), title: Text(title)),
         body: PagedListView<T>(
           fetch: fetch,
           emptyText: emptyText,

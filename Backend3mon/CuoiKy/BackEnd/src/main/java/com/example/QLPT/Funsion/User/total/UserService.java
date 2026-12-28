@@ -32,6 +32,7 @@ public class UserService {
     private final InvoiceRepository invoiceRepository;
     private final UtilityReadingRepository utilityReadingRepository;
     private final RoomServiceRepository roomServiceRepository;
+    private final com.example.QLPT.Repository.InvoiceDetailRepository invoiceDetailRepository;
 
     // Lấy User đang đăng nhập từ Security Context (JWT)
     private User getCurrentUser() {
@@ -58,6 +59,7 @@ public class UserService {
                 .roomNumber(room.getRoomNumber())
                 .propertyAddress(room.getProperty().getAddress())
                 .basePrice(room.getBasePrice())
+                .monthlyRent(activeContract.getMonthlyRent() != null ? activeContract.getMonthlyRent() : room.getBasePrice())
                 .build();
     }
 
@@ -83,6 +85,11 @@ public class UserService {
 
         // Lấy danh sách các dịch vụ kèm theo phòng để tính giá (Wifi, Rác...)
         List<RoomService> roomServices = roomServiceRepository.findByRoomId(roomId);
+        // Chi tiết đã lưu lúc chốt số: hiển thị đúng số đã tính (trước đây tính lại theo giá HIỆN TẠI nên đổi giá điện
+        // sau khi chốt thì các dòng không còn cộng ra tổng; cũng không có dòng tiền phòng).
+        java.util.Map<Long, List<com.example.QLPT.Enity.InvoiceDetail>> chiTietTheoHd = invoices.isEmpty() ? java.util.Map.of()
+                : invoiceDetailRepository.findByInvoiceIdIn(invoices.stream().map(Invoice::getId).toList()).stream()
+                        .collect(Collectors.groupingBy(d -> d.getInvoice().getId()));
 
         return invoices.stream().map(invoice -> {
                     // ĐÃ SỬA: Sử dụng trực tiếp hàm findByRoomIdAndBillingCycle thay vì findAll().stream()
@@ -124,8 +131,21 @@ public class UserService {
                                     .build())
                             .collect(Collectors.toList());
 
+                    BigDecimal tienPhong = invoice.getRoomAmount();
+                    List<com.example.QLPT.Enity.InvoiceDetail> ct = chiTietTheoHd.getOrDefault(invoice.getId(), List.of());
+                    if (!ct.isEmpty()) {
+                        totalE = tong(ct, "ELECTRIC");
+                        totalW = tong(ct, "WATER");
+                        BigDecimal phong = tong(ct, "ROOM");
+                        if (phong.signum() > 0) tienPhong = phong;
+                        extraServices = ct.stream().filter(d -> "SERVICE".equals(d.getCategory()))
+                                .map(d -> UserDTO.ServiceDetail.builder().serviceName(d.getDescription()).appliedPrice(d.getAmount()).build())
+                                .collect(Collectors.toList());
+                    }
+
                     return UserDTO.MyInvoiceResponse.builder()
                             .invoiceId(invoice.getId())
+                            .roomAmount(tienPhong)
                             .billingCycle(invoice.getBillingCycle())
                             .dueDate(invoice.getDueDate())
                             .totalAmount(invoice.getTotalAmount())
@@ -142,8 +162,20 @@ public class UserService {
                             .extraServices(extraServices)
                             .build();
 
-                }).sorted((i1, i2) -> i2.getBillingCycle().compareTo(i1.getBillingCycle())) // Xếp hóa đơn mới nhất lên đầu
+                // Xếp hóa đơn mới nhất lên đầu. Kỳ dạng "MM-yyyy": so chuỗi sai khi qua năm ("12-2026" đứng trên "01-2027")
+                }).sorted(java.util.Comparator.comparing((UserDTO.MyInvoiceResponse i) -> kyDeSapXep(i.getBillingCycle())).reversed())
                 .collect(Collectors.toList());
+    }
+
+    private static BigDecimal tong(List<com.example.QLPT.Enity.InvoiceDetail> ct, String loai) {
+        return ct.stream().filter(d -> loai.equals(d.getCategory()) && d.getAmount() != null)
+                .map(com.example.QLPT.Enity.InvoiceDetail::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    /** "MM-yyyy" -> "yyyy-MM" để so thứ tự thời gian. */
+    static String kyDeSapXep(String ky) {
+        if (ky != null && ky.matches("\\d{2}-\\d{4}")) return ky.substring(3) + "-" + ky.substring(0, 2);
+        return ky == null ? "" : ky;
     }
 
     // Hàm phụ để lấy giá dịch vụ

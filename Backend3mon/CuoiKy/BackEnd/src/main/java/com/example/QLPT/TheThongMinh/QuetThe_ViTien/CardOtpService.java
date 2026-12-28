@@ -248,7 +248,9 @@ public class CardOtpService {
     public static void validateAmount(Integer amount) {
         if (amount == null) throw new IllegalArgumentException("Thiếu số tiền");
         if (amount < MIN_AMOUNT || amount > MAX_AMOUNT) {
-            throw new IllegalArgumentException("Số tiền phải từ " + MIN_AMOUNT + " đến " + MAX_AMOUNT);
+            // Đơn vị API là NGHÌN đồng: báo "1 đến 30000" khiến người dùng tưởng tối đa 30.000đ
+            throw new IllegalArgumentException("Số tiền phải từ 1.000đ đến 30.000.000đ (tính theo nghìn đồng: "
+                    + MIN_AMOUNT + " – " + String.format("%,d", MAX_AMOUNT).replace(',', '.') + ")");
         }
     }
 

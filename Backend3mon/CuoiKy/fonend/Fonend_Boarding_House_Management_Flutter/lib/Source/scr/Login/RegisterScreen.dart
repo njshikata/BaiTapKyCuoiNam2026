@@ -55,17 +55,32 @@ class _RegisterScreenState extends State<RegisterScreen> {
     setState(() => _photo = b);
   }
 
+  static DateTime get _homNay { final n = DateTime.now(); return DateTime(n.year, n.month, n.day); }
+  bool _daBamDangKy = false;
+
+  /// Họ tên: giống server (chữ cái có dấu + khoảng trắng, ≤ 100 ký tự).
+  static String? _kiemTen(String? v) {
+    final t = (v ?? '').trim();
+    if (t.isEmpty) return 'Không được để trống';
+    if (t.length > 100) return 'Tối đa 100 ký tự';
+    if (!RegExp(r'^[\p{L}\s]+$', unicode: true).hasMatch(t)) return 'Chỉ gồm chữ cái và khoảng trắng';
+    return null;
+  }
+
   Future<void> _pickDob() async {
+    FocusScope.of(context).unfocus(); // ẩn bàn phím của ô vừa nhập – nếu không nó che nửa dưới lịch
     final d = await showDatePicker(
       context: context,
       initialDate: _dob ?? DateTime(2000, 1, 1),
-      firstDate: DateTime(1940),
-      lastDate: DateTime.now().subtract(const Duration(days: 365 * 15)),
+      // Khớp server (15–100 tuổi). Trước đây 1940 và "365×15 ngày" (lệch ngày nhuận: chọn được người 14 tuổi 361 ngày)
+      firstDate: DateTime(_homNay.year - 101, _homNay.month, _homNay.day + 1),
+      lastDate: DateTime(_homNay.year - 15, _homNay.month, _homNay.day),
     );
     if (d != null) setState(() => _dob = d);
   }
 
   Future<void> _submit() async {
+    setState(() => _daBamDangKy = true);
     if (!_form.currentState!.validate()) return;
     if (_dob == null) return AppToast.show(context, 'Vui lòng chọn ngày sinh', error: true);
     if (_photo == null) return AppToast.show(context, 'Vui lòng chọn ảnh chân dung (ảnh này được ghi lên thẻ)', error: true);
@@ -149,7 +164,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     ]),
                     const SizedBox(height: 18),
                     pair(
-                      TextFormField(controller: _name, validator: _req, decoration: const InputDecoration(labelText: 'Họ và tên')),
+                      TextFormField(controller: _name, validator: _kiemTen, maxLength: 100,
+                          decoration: const InputDecoration(labelText: 'Họ và tên', counterText: '')),
                       TextFormField(
                         controller: _email,
                         keyboardType: TextInputType.emailAddress,
@@ -177,19 +193,22 @@ class _RegisterScreenState extends State<RegisterScreen> {
                       InkWell(
                         onTap: _pickDob,
                         child: InputDecorator(
-                          decoration: const InputDecoration(labelText: 'Ngày sinh', suffixIcon: Icon(Icons.calendar_today_outlined, size: 18)),
+                          decoration: InputDecoration(labelText: 'Ngày sinh', suffixIcon: const Icon(Icons.calendar_today_outlined, size: 18),
+                              errorText: _daBamDangKy && _dob == null ? 'Vui lòng chọn ngày sinh' : null),
                           child: Text(_dob == null ? 'Chọn ngày' : Fmt.date(Fmt.isoDate(_dob!))),
                         ),
                       ),
-                      TextFormField(controller: _hometown, validator: _req, decoration: const InputDecoration(labelText: 'Quê quán')),
+                      TextFormField(controller: _hometown, validator: _req, maxLength: 100,
+                          decoration: const InputDecoration(labelText: 'Quê quán', counterText: '')),
                     ),
                     const SizedBox(height: 12),
                     pair(
                       TextFormField(
                         controller: _pass,
                         obscureText: true,
+                        maxLength: 72,
                         validator: (v) => (v ?? '').length < 6 ? 'Tối thiểu 6 ký tự' : null,
-                        decoration: const InputDecoration(labelText: 'Mật khẩu'),
+                        decoration: const InputDecoration(labelText: 'Mật khẩu', counterText: ''),
                       ),
                       TextFormField(
                         controller: _pass2,

@@ -30,6 +30,7 @@ import 'package:pointycastle/export.dart' show AESEngine, CTRStreamCipher, KeyPa
 import '../local/LocalDb.dart';
 import '../perf/PerfFlags.dart';
 import 'API_total.dart';
+import 'AppApi.dart';
 import 'JsonIsolate.dart';
 
 class ApiStatusException implements Exception {
@@ -38,9 +39,31 @@ class ApiStatusException implements Exception {
 
   const ApiStatusException(this.statusCode, this.body);
 
+  /// Câu hiển thị cho người dùng: lấy "message"/"error" của server như AppApi. Trước đây trả nguyên body
+  /// (`{"error": "…"}`), body rỗng thì chuỗi rỗng => màn Phòng rơi xuống "Không có dữ liệu phòng" và mất nút Thử lại.
+  String get thongBao {
+    var msg = body.trim();
+    try {
+      final j = jsonDecode(msg);
+      if (j is Map) msg = (j['message'] ?? j['error'] ?? msg).toString();
+    } catch (_) {}
+    if (msg.isNotEmpty) return msg;
+    return switch (statusCode) {
+      401 => 'Phiên đăng nhập đã hết hạn',
+      403 => 'Bạn không có quyền xem dữ liệu này',
+      404 => 'Không tìm thấy dữ liệu',
+      _ => 'Lỗi máy chủ ($statusCode)',
+    };
+  }
+
   @override
-  String toString() => body;
+  String toString() => thongBao;
 }
+
+/// Lỗi mạng => câu tiếng Việt (trước đây hiện "ClientException with SocketException… uri=http://…").
+AppApiException _loiMang(Object e) => e is TimeoutException
+    ? AppApiException(0, 'Máy chủ không phản hồi. Vui lòng thử lại.')
+    : AppApiException(0, 'Không kết nối được máy chủ. Kiểm tra mạng / server.');
 
 class _MemEntry {
   final String? etag;
@@ -124,9 +147,12 @@ class SyncedApi {
         final key = _encKey;
         if (key == null) return null;
         final job = (row.body, key);
-        // Giải mã + parse ở isolate với bản lớn; bản nhỏ làm luôn (tạo isolate tốn hơn)
+        // Giải mã + parse ở isolate với bản lớn; bản nhỏ làm luôn (tạo isolate tốn hơn).
+        // Future.sync: trước đây Future.value(_decryptDecode(job)) ném lỗi "sai khóa" NGAY (trước khi gắn catchError)
+        // -> khóa đổi theo token nên sau mỗi lần đăng nhập lại, tab Cá nhân báo "Exception: Formatsai khóa" mãi
+        // (lỗi bị nhớ trong _diskDecoded, bấm Thử lại vẫn hỏng).
         return (row.body.length < JsonIsolate.isolateThresholdBytes
-                ? Future.value(_decryptDecode(job))
+                ? Future.sync(() => _decryptDecode(job))
                 : compute(_decryptDecode, job, debugLabel: 'decrypt $path'))
             .catchError((Object _) => null); // sai khóa / hỏng -> coi như chưa có cache
       });
@@ -149,11 +175,27 @@ class SyncedApi {
   /// GET thường: không ETag, không database phụ, không gộp request.
   static Future<dynamic> _plainGet(String path, Map<String, String> headers) async {
     stats.requests++;
-    final res = await http.get(Uri.parse('${ApiTotal.baseUrl}$path'), headers: headers).timeout(_timeout);
+    final http.Response res;
+    try {
+      res = await http.get(Uri.parse('${ApiTotal.baseUrl}$path'), headers: headers).timeout(_timeout);
+    } catch (e) {
+      throw _loiMang(e);
+    }
     stats.bytesDownloaded += res.bodyBytes.length;
+    _het401(res);
     if (res.statusCode != 200) throw ApiStatusException(res.statusCode, utf8.decode(res.bodyBytes));
     stats.fullResponses++;
     return JsonIsolate.decode(res.bodyBytes);
+  }
+
+  /// Trước đây 401 ở đây chỉ thành thông báo lỗi trên màn hình ("Thử lại" mãi không được): tài khoản bị khóa,
+  /// mật khẩu đổi ở máy khác, token hết hạn… => giờ đăng xuất và về màn đăng nhập kèm lý do (như AppApi).
+  static void _het401(http.Response r) {
+    if (r.statusCode == 401) {
+      try {
+        AppApi.check(r);
+      } catch (_) {}
+    }
   }
 
   static Future<dynamic> _fetch(String path, String owner, String memKey, Map<String, String> headers) async {
@@ -179,7 +221,7 @@ class SyncedApi {
         debugPrint('[SyncedApi] Offline, dùng dữ liệu lưu lúc ${disk.savedAt}: $path');
         return _diskData(path, owner, memKey);
       }
-      rethrow;
+      throw _loiMang(e);
     }
 
     stats.bytesDownloaded += res.bodyBytes.length;
@@ -209,16 +251,23 @@ class SyncedApi {
       // Có ETag nhưng mất bản dữ liệu (hiếm) -> tải lại đầy đủ
       _mem.remove(memKey);
       final retry = {...reqHeaders}..remove('If-None-Match');
-      final full = await http.get(Uri.parse('${ApiTotal.baseUrl}$path'), headers: retry).timeout(_timeout);
+      final http.Response full;
+      try {
+        full = await http.get(Uri.parse('${ApiTotal.baseUrl}$path'), headers: retry).timeout(_timeout);
+      } catch (e) {
+        throw _loiMang(e);
+      }
       if (full.statusCode == 200) {
         final data = await JsonIsolate.decode(full.bodyBytes);
         _mem[memKey] = _MemEntry(full.headers['etag'], data);
         _whenIdle(() => _persist(path, owner, full.headers['etag'], data, full.bodyBytes));
         return data;
       }
+      _het401(full);
       throw ApiStatusException(full.statusCode, utf8.decode(full.bodyBytes));
     }
 
+    _het401(res);
     throw ApiStatusException(res.statusCode, utf8.decode(res.bodyBytes));
   }
 

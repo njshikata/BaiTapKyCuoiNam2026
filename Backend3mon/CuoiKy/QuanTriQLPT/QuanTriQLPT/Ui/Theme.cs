@@ -142,6 +142,8 @@ namespace QuanTriQLPT.Ui
         public static DataGridViewColumn Cot(this DataGridView g, string ten, string tieuDe, int trongSo = 100, bool soPhai = false, bool nhan = false)
         {
             var c = new DataGridViewTextBoxColumn { Name = ten, HeaderText = tieuDe, DataPropertyName = ten, FillWeight = trongSo, SortMode = DataGridViewColumnSortMode.Automatic };
+            // Độ rộng tối thiểu theo trọng số: thiếu chỗ thì bảng cuộn ngang thay vì cắt hết chữ thành "HD-2026…", "Phạm Thị Ki…"
+            c.MinimumWidth = Math.Max(44, trongSo * 8 / 5);
             if (soPhai) c.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
             if (nhan) c.Tag = "badge";
             g.Columns.Add(c);
@@ -205,6 +207,28 @@ namespace QuanTriQLPT.Ui
     public class NutPhang : Button
     {
         protected override bool ShowFocusCues => false;
+
+        // Nút phẳng của WinForms giữ nguyên màu nền khi bị vô hiệu (VD nút đỏ "Trả phòng / Chấm dứt" của hợp đồng
+        // đã chấm dứt vẫn đỏ rực, trông như bấm được). Vô hiệu => nền xám nhạt, chữ xám; bật lại => trả màu cũ.
+        private Color? _nen, _chu, _vien;
+
+        protected override void OnEnabledChanged(EventArgs e)
+        {
+            if (!Enabled && _nen == null)
+            {
+                _nen = BackColor; _chu = ForeColor; _vien = FlatAppearance.BorderColor;
+                BackColor = Color.FromArgb(241, 243, 246); ForeColor = Color.FromArgb(150, 157, 168);
+                FlatAppearance.BorderColor = Color.FromArgb(222, 226, 232);
+                Cursor = Cursors.Default;
+            }
+            else if (Enabled && _nen is Color nen)
+            {
+                BackColor = nen; ForeColor = _chu!.Value; FlatAppearance.BorderColor = _vien!.Value;
+                _nen = _chu = _vien = null;
+                Cursor = Cursors.Hand;
+            }
+            base.OnEnabledChanged(e);
+        }
     }
 
     /// <summary>Định dạng tiền / ngày kiểu Việt Nam.</summary>

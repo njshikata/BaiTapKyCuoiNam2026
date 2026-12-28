@@ -50,6 +50,9 @@ public class ContractService {
     private final FcmNotificationService fcm;
     private final AuditService audit;
 
+    @jakarta.persistence.PersistenceContext
+    private jakarta.persistence.EntityManager em;
+
     private static final SecureRandom RANDOM = new SecureRandom();
     public static final int EXPIRING_DAYS = 30;
 
@@ -122,6 +125,9 @@ public class ContractService {
     public ContractDTO.Detail create(ContractDTO.CreateRequest req) {
         User me = soHuu.nguoiDangNhap();
         Room room = soHuu.phongCuaToi(req.getRoomId());
+        // Khóa ghi dòng phòng (SELECT … FOR UPDATE) rồi đọc lại trạng thái: 2 yêu cầu ký cùng lúc phải xếp hàng.
+        // Trước đây 10 yêu cầu đồng thời tạo được 10 hợp đồng ACTIVE cho cùng 1 phòng (kiểm thử tranh chấp 27/12/2026).
+        com.example.QLPT.Config.KhoaDong.khoa(em, room, "rooms", room.getId());
         if (room.getStatus() != Enum.RoomStatus.AVAILABLE) {
             throw new IllegalArgumentException("Phòng " + room.getRoomNumber() + " hiện không trống!");
         }
@@ -132,6 +138,8 @@ public class ContractService {
                 .orElseThrow(() -> new IllegalArgumentException("Người thuê không tồn tại!"));
         if (tenant.getRole() != Enum.Role.TENANT) throw new IllegalArgumentException("Tài khoản phải là khách thuê!");
         if (tenant.getDeletedAt() != null) throw new IllegalArgumentException("Tài khoản người thuê đã bị xóa!");
+        // Cùng lý do: 1 người thuê ký 2 phòng khác nhau cùng lúc
+        com.example.QLPT.Config.KhoaDong.khoa(em, tenant, "users", tenant.getId());
         if (!contracts.findByTenantIdAndStatus(tenant.getId(), Enum.ContractStatus.ACTIVE).isEmpty()) {
             throw new IllegalArgumentException("Người này đang có hợp đồng hiệu lực ở phòng khác. Hãy chấm dứt hợp đồng cũ trước.");
         }
@@ -141,6 +149,14 @@ public class ContractService {
         }
         if (start.isBefore(LocalDate.now().minusYears(1))) {
             throw new IllegalArgumentException("Ngày bắt đầu không hợp lệ (quá xa trong quá khứ)");
+        }
+        if (start.isAfter(LocalDate.now().plusYears(1))) {
+            throw new IllegalArgumentException("Ngày bắt đầu không hợp lệ (quá xa trong tương lai, tối đa 1 năm tới)");
+        }
+        kiemThoiHan(start, req.getEndDate());
+        if (req.getMaxOccupants() != null && room.getMaxCapacity() != null && req.getMaxOccupants() > room.getMaxCapacity()) {
+            throw new IllegalArgumentException("Số người ở (" + req.getMaxOccupants() + ") vượt sức chứa phòng " + room.getRoomNumber()
+                    + " (" + room.getMaxCapacity() + " người)");
         }
 
         Contract c = new Contract();
@@ -185,19 +201,30 @@ public class ContractService {
     @Transactional
     public ContractDTO.Detail update(Long id, ContractDTO.UpdateRequest req) {
         User me = soHuu.nguoiDangNhap();
-        Contract c = ownedActive(id);
+        Contract c = ownedActiveLocked(id);
         String before = snapshot(c);
         if (req.getEndDate() != null) {
             if (!req.getEndDate().isAfter(c.getStartDate())) throw new IllegalArgumentException("Ngày kết thúc phải sau ngày bắt đầu!");
+            kiemThoiHan(c.getStartDate(), req.getEndDate());
             c.setEndDate(req.getEndDate());
             c.setExpiryRemindedAt(null);
         }
         if (req.getMonthlyRent() != null) c.setMonthlyRent(req.getMonthlyRent());
         if (req.getDepositAmount() != null) c.setDepositAmount(req.getDepositAmount());
         if (req.getPaymentDay() != null) c.setPaymentDayOverride(req.getPaymentDay());
-        if (req.getMaxOccupants() != null) c.setMaxOccupants(req.getMaxOccupants());
+        if (req.getMaxOccupants() != null) {
+            Integer cap = c.getRoom().getMaxCapacity();
+            if (cap != null && req.getMaxOccupants() > cap) {
+                throw new IllegalArgumentException("Số người ở vượt sức chứa phòng (" + cap + " người)");
+            }
+            c.setMaxOccupants(req.getMaxOccupants());
+        }
         if (req.getNoticeDays() != null) c.setNoticeDays(req.getNoticeDays());
-        if (req.getTerms() != null && !req.getTerms().isBlank()) c.setTerms(req.getTerms().trim());
+        if (req.getTerms() != null) {
+            // trước đây gửi điều khoản toàn khoảng trắng vẫn báo thành công (bị bỏ qua lặng lẽ)
+            if (req.getTerms().isBlank()) throw new IllegalArgumentException("Điều khoản hợp đồng không được để trống");
+            c.setTerms(req.getTerms().trim());
+        }
         if (req.getNote() != null) c.setNote(blankToNull(req.getNote()));
         c.setContentHash(contentHash(c));
         c.setUpdatedAt(LocalDateTime.now());
@@ -211,11 +238,12 @@ public class ContractService {
     @Transactional
     public ContractDTO.Detail renew(Long id, ContractDTO.RenewRequest req) {
         User me = soHuu.nguoiDangNhap();
-        Contract c = ownedActive(id);
+        Contract c = ownedActiveLocked(id);
         LocalDate base = c.getEndDate() != null ? c.getEndDate() : c.getStartDate();
         if (!req.getNewEndDate().isAfter(base)) {
             throw new IllegalArgumentException("Ngày kết thúc mới phải sau ngày kết thúc hiện tại (" + base + ")");
         }
+        kiemThoiHan(c.getStartDate(), req.getNewEndDate());
         String before = snapshot(c);
         c.setEndDate(req.getNewEndDate());
         if (req.getNewMonthlyRent() != null) c.setMonthlyRent(req.getNewMonthlyRent());
@@ -241,12 +269,20 @@ public class ContractService {
     @Transactional
     public ContractDTO.Detail deposit(Long id, ContractDTO.DepositRequest req) {
         User me = soHuu.nguoiDangNhap();
-        Contract c = owned(id);
+        Contract c = ownedLocked(id);
         Enum.DepositStatus st;
         try {
             st = Enum.DepositStatus.valueOf(req.getStatus().trim().toUpperCase());
         } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException("Trạng thái cọc không hợp lệ");
+        }
+        // Trước đây đổi tự do: hợp đồng chưa nhận cọc (UNPAID, 0đ) vẫn ghi được "Đã hoàn cọc" / "Mất cọc"
+        if ((st == Enum.DepositStatus.REFUNDED || st == Enum.DepositStatus.FORFEITED) && c.getDepositStatus() != Enum.DepositStatus.PAID) {
+            throw new IllegalArgumentException("Chỉ hoàn cọc / giữ cọc khi đã nhận cọc");
+        }
+        java.math.BigDecimal tienCoc = req.getAmount() != null && c.getStatus() == Enum.ContractStatus.ACTIVE ? req.getAmount() : c.getDepositAmount();
+        if (st == Enum.DepositStatus.PAID && (tienCoc == null || tienCoc.signum() <= 0)) {
+            throw new IllegalArgumentException("Số tiền cọc phải lớn hơn 0 khi xác nhận đã nhận cọc");
         }
         String before = snapshot(c);
         c.setDepositStatus(st);
@@ -317,10 +353,13 @@ public class ContractService {
     @Transactional
     public ContractDTO.TerminateResult terminate(Long id, ContractDTO.TerminateRequest req) {
         User me = soHuu.nguoiDangNhap();
-        Contract c = ownedActive(id);
-        LocalDate end = req.getEndDate() != null ? req.getEndDate() : LocalDate.now();
+        Contract c = ownedActiveLocked(id);
+        // Hợp đồng ký trước, chưa tới ngày dọn vào (người thuê hủy): kết thúc đúng ngày bắt đầu. Trước đây mặc định
+        // "hôm nay" < ngày bắt đầu => báo lỗi, không có cách nào hủy hợp đồng chưa bắt đầu.
+        boolean chuaBatDau = c.getStartDate().isAfter(LocalDate.now());
+        LocalDate end = chuaBatDau ? c.getStartDate() : (req.getEndDate() != null ? req.getEndDate() : LocalDate.now());
         if (end.isBefore(c.getStartDate())) throw new IllegalArgumentException("Ngày trả phòng không được trước ngày bắt đầu hợp đồng");
-        if (end.isAfter(LocalDate.now().plusDays(60))) throw new IllegalArgumentException("Ngày trả phòng quá xa (tối đa 60 ngày tới)");
+        if (!chuaBatDau && end.isAfter(LocalDate.now().plusDays(60))) throw new IllegalArgumentException("Ngày trả phòng quá xa (tối đa 60 ngày tới)");
 
         List<Invoice> open = invoices.findOpenByContractIds(List.of(c.getId()));
         BigDecimal debt = sumDebt(open);
@@ -526,6 +565,23 @@ public class ContractService {
         return c;
     }
 
+    /**
+     * Dùng cho mọi thao tác GHI (sửa, gia hạn, cọc, chấm dứt): khóa dòng hợp đồng (SELECT … FOR UPDATE) rồi đọc lại,
+     * để 2 yêu cầu cùng lúc phải xếp hàng. Trước đây 10 lệnh chấm dứt đồng thời đều thành công (10 dòng lịch sử,
+     * 10 thông báo, hoàn/trừ cọc lặp lại) – kiểm thử tranh chấp 27/12/2026.
+     */
+    private Contract ownedLocked(Long id) {
+        Contract c = owned(id);
+        com.example.QLPT.Config.KhoaDong.khoa(em, c, "contracts", c.getId());
+        return c;
+    }
+
+    private Contract ownedActiveLocked(Long id) {
+        Contract c = ownedLocked(id);
+        if (c.getStatus() != Enum.ContractStatus.ACTIVE) throw new IllegalArgumentException("Hợp đồng không còn hiệu lực");
+        return c;
+    }
+
     private List<SmartCard> cardsOfContract(Contract c) {
         return cards.findByTenantIdAndStatusIn(c.getTenant().getId(), List.of(Enum.CardStatus.ACTIVE, Enum.CardStatus.LOCKED))
                 .stream().filter(sc -> sc.getRoom() != null && sc.getRoom().getId().equals(c.getRoom().getId()))
@@ -701,5 +757,12 @@ public class ContractService {
 
     private static boolean contains(String s, String q) {
         return s != null && s.toLowerCase().contains(q);
+    }
+
+    /** Thời hạn hợp đồng tối đa 10 năm (chặn nhập nhầm năm 2126...). */
+    private static void kiemThoiHan(LocalDate start, LocalDate end) {
+        if (end != null && end.isAfter(start.plusYears(10))) {
+            throw new IllegalArgumentException("Thời hạn hợp đồng tối đa 10 năm");
+        }
     }
 }

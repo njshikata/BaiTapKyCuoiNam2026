@@ -84,13 +84,25 @@ public class CardPinService {
      */
     public String assignRandomPin(SmartCard card) {
         String pin = CardCrypto.randomPin();
+        while (com.example.QLPT.TheThongMinh.MaCua.DoorCodeService.maYeu(pin)) pin = CardCrypto.randomPin();
         writePin(card.getCardUid(), pin);
         card.setInitialPinHash(encoder.encode(pin));
         card.setPinResetFailures(0);
         return pin;
     }
 
+    /** PIN mới do người thuê tự chọn: 4-8 chữ số, không quá dễ đoán (111111, 123456, 987654…). */
+    public static void kiemPinMoi(String newPin) {
+        if (newPin == null || !newPin.matches("\\d{4,8}")) throw new IllegalArgumentException("PIN mới phải gồm 4-8 chữ số");
+        if (com.example.QLPT.TheThongMinh.MaCua.DoorCodeService.maYeu(newPin))
+            throw new IllegalArgumentException("PIN quá dễ đoán (toàn 1 chữ số hoặc dãy liên tiếp như 123456) – chọn PIN khác");
+    }
+
     private void writePin(String uid, String pin) {
+        // Server đã mở khóa nhưng máy quẹt chưa kịp gỡ khóa trên chip => gỡ trước (lệnh server ký), chip LOCKED từ chối đặt PIN
+        if ("LOCKED".equals(bridge.cardStatus(uid).path("state").asText(""))) {
+            secure.admin(uid, CardCrypto.INS_UNBLOCK_PIN, payload -> bridge.adminPin(uid, false, payload));
+        }
         secure.admin(uid, CardCrypto.INS_RESET_PIN, pin.getBytes(StandardCharsets.US_ASCII),
                 payload -> bridge.adminPin(uid, true, payload));
     }
@@ -102,7 +114,11 @@ public class CardPinService {
         SmartCard c = cards.findByCardUid(cardUid == null ? "" : cardUid.trim().toUpperCase())
                 .orElseThrow(() -> new IllegalArgumentException("Thẻ chưa được đăng ký trong hệ thống"));
         if (c.getStatus() == Enum.CardStatus.REVOKED) throw new IllegalArgumentException("Thẻ đã bị thu hồi");
-        if (newPin == null || !newPin.matches("\\d{4,8}")) throw new IllegalArgumentException("PIN mới phải gồm 4-8 chữ số");
+        kiemPinMoi(newPin);
+        // Sai ĐỊNH DẠNG (bỏ trống, gõ chữ…) báo ngay, không trừ lượt – trước đây cũng bị tính 1 lần sai, 3 lần là khóa.
+        if (initialPin == null || !initialPin.trim().matches("\\d{4,8}")) throw new IllegalArgumentException("PIN ban đầu gồm 4-8 chữ số");
+        if (identityNumber == null || !identityNumber.trim().matches("\\d{9}|\\d{12}")) throw new IllegalArgumentException("Số CCCD/CMND gồm 9 hoặc 12 chữ số");
+        if (dateOfBirth == null || dateOfBirth.isAfter(LocalDate.now())) throw new IllegalArgumentException("Ngày sinh không hợp lệ");
         int failures = c.getPinResetFailures() == null ? 0 : c.getPinResetFailures();
         if (failures >= MAX_SELF_RESET_FAILURES || c.getInitialPinHash() == null) {
             throw new IllegalArgumentException("Tự đặt lại PIN đã bị khóa – hãy nhờ chủ trọ đặt lại (mã xác nhận gửi về app)");
@@ -111,7 +127,7 @@ public class CardPinService {
         LocalDate realDob = profiles.findByUserId(c.getTenant().getId()).map(p -> p.getDateOfBirth()).orElse(null);
         String realId = c.getTenant().getIdentityNumber();
         // Kiểm ĐỦ cả 3 lớp rồi mới báo, không lộ lớp nào sai
-        boolean pinOk = initialPin != null && encoder.matches(initialPin, c.getInitialPinHash());
+        boolean pinOk = encoder.matches(initialPin.trim(), c.getInitialPinHash());
         boolean idOk = realId != null && identityNumber != null && constantEquals(realId.trim(), identityNumber.trim());
         boolean dobOk = realDob != null && realDob.equals(dateOfBirth);
         if (!(pinOk && idOk && dobOk)) {

@@ -146,7 +146,14 @@ class _MyCardScreenState extends State<MyCardScreen> with WidgetsBindingObserver
   Future<void> _changePin() async {
     final oldPin = await CardDialogs.askPin(context, title: 'PIN hiện tại');
     if (oldPin == null || !mounted) return;
-    final newPin = await CardDialogs.askPin(context, title: 'PIN mới (4 - 8 số)');
+    // Kiểm ngay ở bước nhập PIN mới (trước đây phải nhập đủ 3 lần rồi server mới báo PIN yếu / trùng PIN cũ)
+    final newPin = await CardDialogs.askPin(context,
+        title: 'PIN mới (4 - 8 số)',
+        validate: (p) => p == oldPin
+            ? 'PIN mới phải khác PIN cũ'
+            : CardDialogs.pinYeu(p)
+                ? 'PIN quá dễ đoán (VD 1111, 123456) – chọn PIN khác'
+                : null);
     if (newPin == null || !mounted) return;
     final again = await CardDialogs.askPin(context, title: 'Nhập lại PIN mới');
     if (again == null || !mounted) return;
@@ -239,7 +246,7 @@ class _MyCardScreenState extends State<MyCardScreen> with WidgetsBindingObserver
                 style: TextStyle(fontSize: 13)),
           ),
           const Divider(height: 1),
-          _CardSettings(enabled: c.isActive),
+          _CardSettings(enabled: c.isActive, refreshToken: _historyToken),
           const Divider(height: 1),
           ListTile(
             leading: const Icon(Icons.password, color: Colors.green),
@@ -332,8 +339,9 @@ class _OtpCard extends StatelessWidget {
 /// Bật/tắt OTP khi thanh toán + ỦY QUYỀN chức năng chạy khi mất server + tủ bưu kiện được giao.
 class _CardSettings extends StatefulWidget {
   final bool enabled;
+  final int refreshToken; // kéo làm mới cả trang => tải lại cài đặt
 
-  const _CardSettings({required this.enabled});
+  const _CardSettings({required this.enabled, this.refreshToken = 0});
 
   @override
   State<_CardSettings> createState() => _CardSettingsState();
@@ -342,6 +350,8 @@ class _CardSettings extends StatefulWidget {
 class _CardSettingsState extends State<_CardSettings> {
   MyCardSettings? _s;
   bool _saving = false;
+  // Trước đây tải lỗi chỉ hiện toast, _s vẫn null => vòng xoay mãi, không có nút thử lại, kéo làm mới cũng không tải lại
+  String? _loi;
 
   @override
   void initState() {
@@ -349,12 +359,24 @@ class _CardSettingsState extends State<_CardSettings> {
     _load();
   }
 
+  @override
+  void didUpdateWidget(covariant _CardSettings old) {
+    super.didUpdateWidget(old);
+    if (old.refreshToken != widget.refreshToken) _load();
+  }
+
   Future<void> _load() async {
+    if (_loi != null) setState(() => _loi = null);
     try {
       final s = await MyCardAPI.settings();
       if (mounted) setState(() => _s = s);
     } catch (e) {
-      if (mounted) CardDialogs.toast(context, e.toString(), error: true);
+      if (!mounted) return;
+      if (_s == null) {
+        setState(() => _loi = e.toString());
+      } else {
+        CardDialogs.toast(context, e.toString(), error: true);
+      }
     }
   }
 
@@ -392,6 +414,16 @@ class _CardSettingsState extends State<_CardSettings> {
   @override
   Widget build(BuildContext context) {
     final s = _s;
+    if (s == null && _loi != null) {
+      return Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(children: [
+          Text('Không tải được cài đặt thẻ: $_loi', textAlign: TextAlign.center, style: const TextStyle(color: Colors.red)),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(onPressed: _load, icon: const Icon(Icons.refresh), label: const Text('Thử lại')),
+        ]),
+      );
+    }
     if (s == null) return const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator()));
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       SwitchListTile(

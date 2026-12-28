@@ -19,7 +19,7 @@ public class RegisterDTO {
     @NotBlank(message = "Họ tên không được để trống")
     @Size(max = 100, message = "Họ tên không vượt quá 100 ký tự")
     // Chỉ cho phép chữ cái (bao gồm tiếng Việt có dấu) và khoảng trắng, chặn mọi ký tự đặc biệt/XSS
-    @Pattern(regexp = "^[\\p{L}\\s]+$", message = "Họ tên chỉ được chứa chữ cái và khoảng trắng")
+    @Pattern(regexp = com.example.QLPT.Config.GioiHan.MAU_HO_TEN, message = "Họ tên chỉ được chứa chữ cái và khoảng trắng")
     private String fullName;
 
     @NotBlank(message = "Số điện thoại không được để trống")
@@ -34,7 +34,7 @@ public class RegisterDTO {
 
     // ===== Thông tin thẻ thông minh cần (ghi lên chip khi cấp thẻ) =====
     @NotNull(message = "Ngày sinh không được để trống")
-    @Past(message = "Ngày sinh phải là ngày trong quá khứ")
+    @com.example.QLPT.Config.NgaySinh(message = "Ngày sinh không hợp lệ: người thuê phải từ 15 đến 100 tuổi")
     private java.time.LocalDate dateOfBirth;
 
     @NotBlank(message = "Quê quán không được để trống")

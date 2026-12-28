@@ -87,6 +87,9 @@ public class ContractController {
     /** Lỗi nghiệp vụ / quyền sở hữu => 400 kèm thông báo tiếng Việt (không lộ stack trace). */
     @ExceptionHandler(RuntimeException.class)
     public ResponseEntity<String> error(RuntimeException e) {
+        if (e instanceof org.springframework.http.converter.HttpMessageNotReadableException) {
+            return ResponseEntity.badRequest().body("Dữ liệu gửi lên không đúng định dạng"); // không lộ lỗi parse JSON nội bộ
+        }
         if (e instanceof org.springframework.dao.DataAccessException) {
             return ResponseEntity.status(409).body(com.example.QLPT.Config.ApiErrors.message(e));
         }

@@ -16,7 +16,7 @@ public class CustomUserDetailsService implements UserDetailsService {
 
     @Override
     public UserDetails loadUserByUsername(String email) throws UsernameNotFoundException {
-        User user = userRepository.findByEmail(email)
+        User user = com.example.QLPT.Config.EmailChuan.tim(userRepository, email)
                 .orElseThrow(() -> new UsernameNotFoundException("Không tìm thấy User có email: " + email));
         // Chữ ký số của tài khoản sai = bị sửa thẳng trong DB (đổi mật khẩu băm / vai trò…) => không cho đăng nhập
         if (user.isBiSua()) {

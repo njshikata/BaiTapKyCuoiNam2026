@@ -85,7 +85,7 @@ public class Manage_User_Service {
                             .roomId(contract.getRoom().getId())
                             .propertyName(contract.getRoom().getProperty() != null ? contract.getRoom().getProperty().getName() : "Không xác định")
                             .roomNumber(contract.getRoom().getRoomNumber())
-                            .price(contract.getRoom().getBasePrice())
+                            .price(contract.getMonthlyRent() != null ? contract.getMonthlyRent() : contract.getRoom().getBasePrice())
                             .isPaidThisMonth(isPaid)
                             .build();
                 })
@@ -100,15 +100,18 @@ public class Manage_User_Service {
     @Transactional
     public Manage_User_DTO createUser(Manage_User_DTO dto) {
         if (dto.getEmail() == null || dto.getEmail().isBlank()) {
-            throw new IllegalArgumentException("Email is required");
+            throw new IllegalArgumentException("Email không được để trống");
         }
-        if (userRepository.findByEmail(dto.getEmail()).isPresent()) {
+        dto.setEmail(com.example.QLPT.Config.EmailChuan.chuan(dto.getEmail()));
+        if (com.example.QLPT.Config.EmailChuan.daCo(userRepository, dto.getEmail())) {
             throw new RuntimeException("Email này đã tồn tại trong hệ thống!");
         }
 
+        com.example.QLPT.Config.TrungLap.kiemSdtCccd(userRepository, null, dto.getPhoneNumber(), dto.getIdentityCard());
+        // Trước đây thiếu mật khẩu (gọi API trực tiếp) => tài khoản mật khẩu "123456" ai cũng đoán được (nhật ký #77)
+        if (dto.getPassword() == null || dto.getPassword().isBlank()) throw new IllegalArgumentException("Mật khẩu không được để trống");
         User user = mapToEntity(dto);
-        // Mã hóa mật khẩu mặc định 123456
-        user.setPassword(passwordEncoder.encode(dto.getPassword() != null && !dto.getPassword().isBlank() ? dto.getPassword() : "123456"));
+        user.setPassword(passwordEncoder.encode(dto.getPassword()));
         user.setCreatedAt(LocalDateTime.now());
 
         user.setRole(Enum.Role.TENANT);
@@ -127,10 +130,11 @@ public class Manage_User_Service {
     @Transactional
     public Manage_User_DTO updateUser(Long id, Manage_User_DTO dto) {
         User existingUser = khachCuaToi(id);
+        com.example.QLPT.Config.TrungLap.kiemSdtCccd(userRepository, existingUser.getId(), dto.getPhoneNumber(), dto.getIdentityCard());
 
-        existingUser.setFullName(dto.getFullName());
-        existingUser.setPhoneNumber(dto.getPhoneNumber());
-        existingUser.setIdentityNumber(dto.getIdentityCard());
+        existingUser.setFullName(dto.getFullName().trim().replaceAll("\\s+", " "));
+        existingUser.setPhoneNumber(rongThanhNull(dto.getPhoneNumber()));
+        existingUser.setIdentityNumber(rongThanhNull(dto.getIdentityCard()));
         existingUser.setUpdatedAt(LocalDateTime.now());
         // Chủ trọ đặt lại mật khẩu cho người thuê (bỏ trống = giữ nguyên); BCrypt
         boolean doiMatKhau = dto.getPassword() != null && !dto.getPassword().isBlank();
@@ -156,6 +160,10 @@ public class Manage_User_Service {
     }
 
     /** Ngày sinh vào TenantProfile, ảnh chân dung vào storage/users/{id}/portrait.jpg (nguồn ghi lên thẻ). */
+    private static String rongThanhNull(String v) {
+        return v == null || v.isBlank() ? null : v.trim();
+    }
+
     private void saveCardProfile(User user, java.time.LocalDate dob, String hometown, java.awt.image.BufferedImage portrait) {
         boolean coQue = hometown != null && !hometown.isBlank();
         if (dob != null || coQue) {
@@ -255,7 +263,7 @@ public class Manage_User_Service {
                             .roomId(contract.getRoom().getId())
                             .propertyName(contract.getRoom().getProperty() != null ? contract.getRoom().getProperty().getName() : "Không xác định")
                             .roomNumber(contract.getRoom().getRoomNumber())
-                            .price(contract.getRoom().getBasePrice())
+                            .price(contract.getMonthlyRent() != null ? contract.getMonthlyRent() : contract.getRoom().getBasePrice())
                             .isPaidThisMonth(isPaid)
                             .build();
                 })
@@ -285,10 +293,11 @@ public class Manage_User_Service {
 
     private User mapToEntity(Manage_User_DTO dto) {
         User user = new User();
-        user.setFullName(dto.getFullName());
+        // Chuẩn hóa giống updateUser: "  An   Nguyễn " không còn lưu (và in lên thẻ) nguyên khoảng trắng thừa (nhật ký #78)
+        user.setFullName(dto.getFullName() == null ? null : dto.getFullName().trim().replaceAll("\\s+", " "));
         user.setEmail(dto.getEmail());
-        user.setPhoneNumber(dto.getPhoneNumber());
-        user.setIdentityNumber(dto.getIdentityCard());
+        user.setPhoneNumber(rongThanhNull(dto.getPhoneNumber()));
+        user.setIdentityNumber(rongThanhNull(dto.getIdentityCard()));
 
         if (dto.getRole() != null && !dto.getRole().isEmpty()) {
             try {

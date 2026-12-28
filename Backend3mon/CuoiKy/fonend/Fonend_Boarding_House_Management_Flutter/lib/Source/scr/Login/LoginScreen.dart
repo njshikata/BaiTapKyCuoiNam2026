@@ -4,6 +4,7 @@ import 'package:qlpt_frontend/Source/scr/HomePage/User/UseScreen.dart';
 import 'package:qlpt_frontend/Source/scr/Login/CardQuetScreen.dart';
 import 'package:qlpt_frontend/Source/scr/Login/RegisterScreen.dart';
 import 'package:qlpt_frontend/Source/ui/AppTheme.dart';
+import '../../api/AppApi.dart';
 import '../../api/Login/LoginAPI.dart';
 import '../../security/Security.dart';
 
@@ -39,11 +40,28 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
+  /// Người dùng sửa ô => bỏ thông báo lỗi cũ (trước đây "Vui lòng nhập đầy đủ…" vẫn nằm đó sau khi đã điền đủ).
+  void _xoaLoi(String _) {
+    if (_error.isNotEmpty) setState(() => _error = "");
+  }
+
   Future<void> _login() async {
     final email = _email.text.trim();
     final password = _password.text;
     if (email.isEmpty || password.isEmpty) {
       setState(() => _error = "Vui lòng nhập đầy đủ email và mật khẩu.");
+      return;
+    }
+    // Kiểm định dạng như form đăng ký: trước đây "abc" vẫn gửi lên server (tốn 1 mã xác nhận + 1 lượt giới hạn đăng nhập)
+    if (!RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$').hasMatch(email)) {
+      setState(() => _error = "Email không hợp lệ.");
+      return;
+    }
+    if (_captcha.id == null) {
+      // Không tải được ảnh mã: trước đây báo nhầm "Vui lòng nhập đủ 5 chữ số mã xác nhận"
+      setState(() => _error = _captcha.loading
+          ? "Đang tải mã xác nhận, vui lòng đợi giây lát."
+          : "Không tải được mã xác nhận – kiểm tra mạng rồi bấm nút đổi mã (↻).");
       return;
     }
     if (!_captcha.ready) {
@@ -65,6 +83,7 @@ class _LoginScreenState extends State<LoginScreen> {
     }
     final role = await Security.getRole();
     if (!mounted) return;
+    AppApi.lyDoDangXuat = null;
     if (role == "TENANT") {
       Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const UserScreen()));
       return;
@@ -149,10 +168,27 @@ class _LoginScreenState extends State<LoginScreen> {
         ],
         const Text("Đăng nhập", style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700, color: AppColors.text)),
         const SizedBox(height: 4),
-        const Text("Dùng tài khoản chủ trọ hoặc người thuê", style: TextStyle(color: AppColors.muted)),
+        const Text("Dành cho người thuê – chủ trọ dùng ứng dụng quản trị trên máy tính", style: TextStyle(color: AppColors.muted)),
+        if (AppApi.lyDoDangXuat != null) ...[
+          const SizedBox(height: 16),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.red.shade50,
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: Colors.red.shade200),
+            ),
+            child: Row(children: [
+              Icon(Icons.lock_outline, color: Colors.red.shade700),
+              const SizedBox(width: 10),
+              Expanded(child: Text(AppApi.lyDoDangXuat!, style: TextStyle(color: Colors.red.shade800))),
+            ]),
+          ),
+        ],
         const SizedBox(height: 24),
         TextField(
           controller: _email,
+          onChanged: _xoaLoi,
           keyboardType: TextInputType.emailAddress,
           autofillHints: const [AutofillHints.email],
           textInputAction: TextInputAction.next,
@@ -161,6 +197,7 @@ class _LoginScreenState extends State<LoginScreen> {
         const SizedBox(height: 14),
         TextField(
           controller: _password,
+          onChanged: _xoaLoi,
           obscureText: !_showPassword,
           autofillHints: const [AutofillHints.password],
           textInputAction: TextInputAction.next,

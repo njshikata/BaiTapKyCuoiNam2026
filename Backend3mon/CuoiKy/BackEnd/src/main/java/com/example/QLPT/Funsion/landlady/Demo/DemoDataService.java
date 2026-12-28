@@ -154,7 +154,7 @@ public class DemoDataService {
                     .issuedDate(c.getStartDate()).expiryDate(c.getEndDate())
                     .publicKeyModulus("00").publicKeyExponent("010001")
                     .status(rnd.nextDouble() < 0.06 ? Enum.CardStatus.LOCKED : Enum.CardStatus.ACTIVE)
-                    .lastKnownBalance(rnd.nextInt(500) * 1000)
+                    .lastKnownBalance(rnd.nextInt(5000)) // đơn vị chip 1.000đ, tối đa 30.000 (trước đây *1000 => tới 499 triệu đồng, vượt trần chip)
                     .lastSeenAt(now.minusMinutes(rnd.nextInt(60 * 24 * 7)))
                     .build());
         }

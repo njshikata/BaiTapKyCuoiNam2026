@@ -16,6 +16,15 @@ public class Service {
     private String unit;
     private BigDecimal defaultPrice;
 
+    /**
+     * Chủ trọ sở hữu dịch vụ; NULL = dịch vụ mặc định dùng chung (Điện, Nước… và dịch vụ tạo trước khi có cột này).
+     * Trước đây danh mục chung cho MỌI chủ trọ: dịch vụ chủ trọ A thêm bị tự gán và tính tiền vào phòng của chủ trọ B
+     * (nhật ký kiểm thử #95).
+     */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "landlord_id")
+    private User landlord;
+
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 }

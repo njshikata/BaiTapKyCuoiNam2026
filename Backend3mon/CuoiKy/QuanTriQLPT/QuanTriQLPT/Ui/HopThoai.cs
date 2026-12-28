@@ -128,7 +128,9 @@ namespace QuanTriQLPT.Ui
                 BorderStyle = BorderStyle.FixedSingle, TextAlign = HorizontalAlignment.Right,
             };
             if (giaTri is decimal v) n.Value = Math.Clamp(v, min, max);
-            else if (!batBuoc) n.Text = "";
+            // Ô trống kể cả khi BẮT BUỘC: trước đây ô bắt buộc hiện sẵn giá trị tối thiểu (giá thuê 1đ) => quên nhập vẫn lưu được.
+            // Để trống thì bước kiểm bắt buộc báo "Vui lòng nhập: …"
+            else n.Text = "";
             n.Tag = donVi;
             Them(key, nhan + (donVi != null ? " (" + donVi + ")" : ""), n, batBuoc);
             return this;

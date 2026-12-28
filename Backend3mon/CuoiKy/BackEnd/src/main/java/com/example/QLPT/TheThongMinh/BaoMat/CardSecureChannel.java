@@ -51,12 +51,17 @@ public class CardSecureChannel {
                 key = keys.getOrCreate(uid);
                 bridge.setServerKey(uid, key.getServerPublicModulus(), key.getServerPublicExponent());
                 keys.markInstalled(uid);
-            } else if ("PERSONALIZED".equals(state)) {
+            } else if ("PERSONALIZED".equals(state) || "LOCKED".equals(state)) {
                 if (key == null) {
                     throw new IllegalArgumentException("Thẻ " + uid + " đã được cá nhân hóa nhưng hệ thống không có khóa của thẻ này. "
                             + "Hãy dùng thẻ trắng mới");
                 }
                 if (!Boolean.TRUE.equals(key.getInstalled())) keys.markInstalled(uid);
+                if ("LOCKED".equals(state)) {
+                    // CẤP LẠI thẻ đã thu hồi: cắm vào cây là máy quẹt ghi KHÓA xuống chip (đúng thiết kế) => trước đây
+                    // cấp lại luôn hỏng với "Không đọc được trạng thái thẻ". Gỡ khóa bằng lệnh server ký rồi ghi hồ sơ mới.
+                    admin(uid, CardCrypto.INS_UNBLOCK_PIN, payload -> bridge.adminPin(uid, false, payload));
+                }
             } else {
                 throw new IllegalArgumentException("Không đọc được trạng thái thẻ " + uid);
             }

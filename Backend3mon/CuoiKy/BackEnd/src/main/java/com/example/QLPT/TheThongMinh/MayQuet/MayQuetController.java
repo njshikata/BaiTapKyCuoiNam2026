@@ -21,6 +21,7 @@ public class MayQuetController {
 
     private final MayQuetService service;
     private final com.example.QLPT.TheThongMinh.MaCua.DoorCodeService doorCode;
+    private final com.example.QLPT.TheThongMinh.BaoMat.CardSecureChannel secure;
 
     @GetMapping("/cards")
     public ResponseEntity<?> cards() {
@@ -30,7 +31,10 @@ public class MayQuetController {
     /** Trạng thái đầu đọc: máy quẹt dò để biết vừa cắm / rút thẻ. */
     @GetMapping("/reader")
     public ResponseEntity<?> reader() {
-        return run(service::reader);
+        // Cả giao dịch dò đầu đọc (đọc trạng thái thẻ + đồng bộ khóa server -> chip) nằm TRONG khóa đầu đọc, commit
+        // xong mới nhả: không chen giữa lúc chủ trọ đang cấp lại thẻ (nhật ký kiểm thử #70). Khóa đầu đọc luôn lấy
+        // trước khóa dòng DB – lấy ngược (FOR UPDATE rồi mới chờ đầu đọc) từng gây deadlock treo cả pool kết nối.
+        return run(() -> secure.exclusive(service::reader));
     }
 
     @GetMapping("/lockers")
@@ -65,7 +69,7 @@ public class MayQuetController {
 
     @PostMapping("/wallet/execute")
     public ResponseEntity<?> walletExecute(@RequestBody MayQuetDTO.WalletExecuteRequest req, Authentication auth) {
-        return run(() -> service.walletExecute(req, terminal(auth)));
+        return run(() -> secure.exclusive(() -> service.walletExecute(req, terminal(auth))));
     }
 
     // ---------- Hóa đơn điện nước (đã chốt) ----------
@@ -81,7 +85,7 @@ public class MayQuetController {
 
     @PostMapping("/invoices/pay")
     public ResponseEntity<?> invoicePay(@RequestBody MayQuetDTO.InvoicePayRequest req, Authentication auth) {
-        return run(() -> service.invoicePay(req, terminal(auth)));
+        return run(() -> secure.exclusive(() -> service.invoicePay(req, terminal(auth))));
     }
 
     // ---------- Mượn / trả vật dụng chung ----------
@@ -92,12 +96,12 @@ public class MayQuetController {
 
     @PostMapping("/items/borrow")
     public ResponseEntity<?> borrow(@RequestBody MayQuetDTO.ItemRequest req, Authentication auth) {
-        return run(() -> service.borrow(req, terminal(auth)));
+        return run(() -> secure.exclusive(() -> service.borrow(req, terminal(auth))));
     }
 
     @PostMapping("/items/return")
     public ResponseEntity<?> giveBack(@RequestBody MayQuetDTO.ItemRequest req, Authentication auth) {
-        return run(() -> service.giveBack(req, terminal(auth)));
+        return run(() -> secure.exclusive(() -> service.giveBack(req, terminal(auth))));
     }
 
     // ---------- Mã cửa offline ----------
@@ -111,17 +115,22 @@ public class MayQuetController {
     @SuppressWarnings("unchecked")
     @PostMapping("/offline/sync")
     public ResponseEntity<?> offlineSync(@RequestBody Map<String, Object> body, Authentication auth) {
-        return run(() -> service.syncOffline((java.util.List<Map<String, Object>>) body.get("items"), terminal(auth)));
+        // Trước đây ép kiểu thẳng: "items":"x" -> trả nguyên thông báo ClassCastException của Java cho máy quẹt
+        Object ds = body == null ? null : body.get("items");
+        if (ds != null && (!(ds instanceof java.util.List<?> l) || l.stream().anyMatch(x -> !(x instanceof Map)))) {
+            return ResponseEntity.badRequest().body(Map.of("message", "Dữ liệu đồng bộ không hợp lệ: items phải là danh sách bản ghi"));
+        }
+        return run(() -> secure.exclusive(() -> service.syncOffline((java.util.List<Map<String, Object>>) ds, terminal(auth))));
     }
 
     @PostMapping("/pin/change")
     public ResponseEntity<?> changePin(@RequestBody MayQuetDTO.ChangePinRequest req) {
-        return run(() -> service.changePin(req));
+        return run(() -> secure.exclusive(() -> service.changePin(req)));
     }
 
     @PostMapping("/pin/forgot")
     public ResponseEntity<?> forgotPin(@RequestBody MayQuetDTO.ForgotPinRequest req) {
-        return run(() -> service.forgotPin(req));
+        return run(() -> secure.exclusive(() -> service.forgotPin(req)));
     }
 
     private static String terminal(Authentication auth) {
@@ -129,6 +138,12 @@ public class MayQuetController {
         return id == null || id.isBlank() ? "MAY-QUET" : id.length() > 40 ? id.substring(0, 40) : id;
     }
 
+    /*
+     * Các thao tác GHI dữ liệu thẻ (ví, hóa đơn, mượn/trả, đồng bộ offline, đổi/quên PIN) chạy TRỌN giao dịch trong khóa
+     * đầu đọc (commit xong mới nhả). Trước đây giao dịch nhả khóa đầu đọc rồi mới commit: lần dò /reader chen vào giữa,
+     * nạp dòng thẻ cũ và ghi đè cả dòng (số dư cũ, trạng thái cũ); bộ đếm quên PIN đếm thiếu khi gửi song song; đồng bộ
+     * offline gửi lại ghi trùng giao dịch (nhật ký kiểm thử #74). Khóa đầu đọc luôn lấy TRƯỚC khóa dòng DB.
+     */
     private static ResponseEntity<?> run(Supplier<?> action) {
         try {
             return ResponseEntity.ok(action.get());

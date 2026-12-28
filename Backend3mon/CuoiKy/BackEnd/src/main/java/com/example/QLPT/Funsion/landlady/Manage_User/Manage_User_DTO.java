@@ -13,24 +13,28 @@ import java.util.List;
 @Builder
 public class Manage_User_DTO {
     private Long id;
-    @Size(max = 255)
+    // C# luôn gửi họ tên khi tạo/sửa. Trước đây sửa thiếu trường thì họ tên / SĐT / CCCD bị xóa thành null.
+    @NotBlank(message = "Họ tên không được để trống")
+    @Size(max = 100, message = "Họ tên không vượt quá 100 ký tự")
+    @Pattern(regexp = com.example.QLPT.Config.GioiHan.MAU_HO_TEN, message = "Họ tên chỉ được chứa chữ cái và khoảng trắng")
     private String fullName;
-    @Email @Size(max = 255)
     /** Mật khẩu ban đầu khi chủ trọ tạo tài khoản (chỉ nhận, không bao giờ trả về). Bỏ trống = 123456. */
     @com.fasterxml.jackson.annotation.JsonProperty(access = com.fasterxml.jackson.annotation.JsonProperty.Access.WRITE_ONLY)
     @Size(min = 6, max = 72, message = "Mật khẩu phải từ 6 đến 72 ký tự")
     private String password;
-
+    // @Email trước đây đặt nhầm lên trường password (nên báo "Mật khẩu: không đúng định dạng email")
+    @Email(message = "Định dạng email không hợp lệ") @Size(max = 255)
     private String email;
-    @Size(max = 255)
+    @Pattern(regexp = com.example.QLPT.Config.GioiHan.MAU_SDT_HOAC_RONG, message = "Số điện thoại phải gồm 10 chữ số và bắt đầu bằng số 0")
     private String phoneNumber;
-    @Size(max = 255)
+    @Pattern(regexp = com.example.QLPT.Config.GioiHan.MAU_CCCD_HOAC_RONG, message = "Số CCCD/CMND phải gồm 9 hoặc 12 chữ số")
     private String identityCard;
     private String role;
+    @Pattern(regexp = "^(ACTIVE|INACTIVE|BLOCKED)$", message = "Trạng thái phải là ACTIVE, INACTIVE hoặc BLOCKED")
     private String status;
 
     // ===== Thông tin thẻ thông minh cần (sửa ở đây => tự ghi lại xuống thẻ đang dùng) =====
-    @Past(message = "Ngày sinh phải là ngày trong quá khứ")
+    @com.example.QLPT.Config.NgaySinh(message = "Ngày sinh không hợp lệ: người thuê phải từ 15 đến 100 tuổi")
     private LocalDate dateOfBirth;
     @jakarta.validation.constraints.Size(max = 100, message = "Quê quán tối đa 100 ký tự")
     private String hometown;        // quê quán (ghi lên thẻ)

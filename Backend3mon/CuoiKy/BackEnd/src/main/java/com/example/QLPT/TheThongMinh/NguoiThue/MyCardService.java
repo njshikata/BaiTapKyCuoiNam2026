@@ -67,7 +67,7 @@ public class MyCardService {
     public JsonNode changePin(MyCardDTO.ChangePinRequest req) {
         SmartCard c = require();
         if (req == null || req.getOldPin() == null || req.getNewPin() == null) throw new IllegalArgumentException("Thiếu PIN");
-        if (!req.getNewPin().matches("\\d{4,8}")) throw new IllegalArgumentException("PIN mới phải gồm 4-8 chữ số");
+        com.example.QLPT.TheThongMinh.PinThe.CardPinService.kiemPinMoi(req.getNewPin()); // trước đây nhận cả 111111, 123456
         if (req.getNewPin().equals(req.getOldPin())) throw new IllegalArgumentException("PIN mới phải khác PIN cũ");
         return bridge.changePin(c.getCardUid(), req.getOldPin(), req.getNewPin());
     }

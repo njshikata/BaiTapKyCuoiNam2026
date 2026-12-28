@@ -194,7 +194,7 @@ public class HistoryService {
         if (s == null) return "";
         String v = s.replace("\"", "\"\"");
         // chống CSV injection khi mở bằng Excel
-        if (!v.isEmpty() && "=+-@".indexOf(v.charAt(0)) >= 0) v = "'" + v;
+        if (!v.isEmpty() && "=+-@\t\r".indexOf(v.charAt(0)) >= 0) v = "'" + v;
         return "\"" + v + "\"";
     }
 

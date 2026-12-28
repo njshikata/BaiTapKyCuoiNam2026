@@ -28,6 +28,53 @@ namespace MayQuetThe.Forms
 
         // ============================ Bố cục ============================
         private readonly ChiBaoLuot _luot = new();
+        private ThanhDau _dau;
+        private System.Windows.Forms.Timer _kiemServer;
+
+        /// <summary>
+        /// Thẻ cắm đúng lúc server chậm / chập mạng (VD máy vừa bật, request đầu quá 4 giây) => phiên bị đánh dấu offline
+        /// và trước đây KẸT offline tới khi rút thẻ, dù server đã sống lại. Giờ: đang offline thì 5 giây hỏi lại server 1 lần,
+        /// và hỏi lần nữa ngay khi bấm OK; có server => chuyển phiên về online (đủ chức năng, server kiểm PIN).
+        /// </summary>
+        private async Task<bool> ThuKetNoiLaiAsync()
+        {
+            if (!_phien.Offline) return true;
+            try
+            {
+                await Program.Api.DocDauDocAsync();
+            }
+            catch (ApiException)
+            {
+                return false;
+            }
+            _phien.Offline = false;
+            _dau?.TrangThai("Đã kết nối server", Mau.Thanh);
+            if (lblThongBao.Text.StartsWith("Mất kết nối server"))
+            {
+                lblThongBao.Text = "Đã kết nối lại server – nhập PIN để tiếp tục";
+                lblThongBao.ForeColor = Mau.Thanh; // sau TextChanged (handler tô đỏ mọi thông báo lạ)
+            }
+            return true;
+        }
+
+        protected override void OnShown(EventArgs e)
+        {
+            base.OnShown(e);
+            if (!_phien.Offline) return;
+            _kiemServer = new System.Windows.Forms.Timer { Interval = 5000 };
+            _kiemServer.Tick += async (_, _) =>
+            {
+                _kiemServer.Stop();
+                if (!await ThuKetNoiLaiAsync() && !IsDisposed) _kiemServer.Start();
+            };
+            _kiemServer.Start();
+        }
+
+        protected override void OnFormClosed(FormClosedEventArgs e)
+        {
+            _kiemServer?.Dispose();
+            base.OnFormClosed(e);
+        }
 
         private void BoCuc(int? soLanConLai, bool canhBao)
         {
@@ -38,6 +85,7 @@ namespace MayQuetThe.Forms
             BackColor = Mau.Nen;
             Text = "Nhập mã PIN – thẻ #" + _phien.CardUid;
             var dau = new ThanhDau { Phu = "Thẻ #" + _phien.CardUid + "  ·  PIN được kiểm tra trực tiếp trên chip" };
+            _dau = dau;
             dau.TrangThai(_phien.Offline ? "Offline – chip tự kiểm PIN" : "Đã kết nối server", _phien.Offline ? Mau.CanhBao : Mau.Thanh);
             var buoc = new ThanhBuoc { Buoc = 2 };
 
@@ -179,6 +227,8 @@ namespace MayQuetThe.Forms
             UseWaitCursor = true;
             try
             {
+                _kiemServer?.Stop();
+                await ThuKetNoiLaiAsync();
                 if (!_phien.Offline)
                 {
                     try
@@ -224,6 +274,7 @@ namespace MayQuetThe.Forms
                 UseWaitCursor = false;
                 Enabled = true;
                 if (Visible) txtPin.Focus();
+                if (_phien.Offline && DialogResult == DialogResult.None && !IsDisposed) _kiemServer?.Start();
             }
         }
     }

@@ -28,12 +28,37 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
  * TEST TOÀN HỆ THỐNG THẺ: app (HTTP, handshake RSA + JWT) -> Spring Boot :8080 -> Card Bridge :8088 -> chip jCardSim.
- * Cần đang chạy: PostgreSQL, backend (run_backend.bat), bridge (gradlew :applet:runBridge hoặc runTerminal).
+ * Cần đang chạy: PostgreSQL, backend (run_backend.bat) với APP_CAPTCHA_ENABLED=false, bridge (gradlew :applet:runBridge hoặc runTerminal).
  * Chạy:  mvnw test -Dtest=CardSystemE2ETest -De2e=true
  * Tự tạo dữ liệu riêng (*@e2e.test, phòng E2E-10x) và tự xóa sau khi chạy – không đụng dữ liệu thật.
  */
 @EnabledIfSystemProperty(named = "e2e", matches = "true")
+// Dữ liệu test tạo qua JPA của chính ứng dụng: email / họ tên được mã hóa AES (AttributeConverter) và mỗi dòng
+// users / contracts / tenant_profiles có CHỮ KÝ SỐ – chèn SQL thô (cách cũ) bị coi là "sửa ngoài server" và không đăng nhập được.
+@org.springframework.boot.test.context.SpringBootTest(properties = "app.captcha.enabled=false")
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class CardSystemE2ETest {
+    /** Context này chỉ để ghi dữ liệu mẫu: không chạy các job định kỳ (backend thật đang chạy đã làm). */
+    @org.springframework.boot.test.context.TestConfiguration
+    static class KhongChayJob {
+        @org.springframework.context.annotation.Bean
+        org.springframework.scheduling.TaskScheduler taskScheduler() {
+            return org.mockito.Mockito.mock(org.springframework.scheduling.TaskScheduler.class);
+        }
+    }
+
+    @org.springframework.boot.test.mock.mockito.MockBean
+    com.example.QLPT.Config.Firebase.FcmNotificationService fcm;
+    @org.springframework.beans.factory.annotation.Autowired com.example.QLPT.Repository.UserRepository userRepo;
+    @org.springframework.beans.factory.annotation.Autowired com.example.QLPT.Repository.PropertyRepository propertyRepo;
+    @org.springframework.beans.factory.annotation.Autowired com.example.QLPT.Repository.RoomRepository roomRepo;
+    @org.springframework.beans.factory.annotation.Autowired com.example.QLPT.Repository.TenantProfileRepository profileRepo;
+    @org.springframework.beans.factory.annotation.Autowired com.example.QLPT.Repository.ContractRepository contractRepo;
+
+    static final String[] EMAILS = {"landlord@e2e.test", "tenant1@e2e.test", "tenant2@e2e.test", "tenant3@e2e.test"};
+    /** id: [0] chủ trọ, [1..3] người thuê phòng E2E-101..103 */
+    static long[] userIds;
+
     static final String API = System.getProperty("e2e.api", "http://localhost:8080"), BRIDGE = "http://127.0.0.1:8088";
     static final String GW_SECRET = "c9a7f3e18b42d6059e1c4a7b2f8d3065a1e9c7b4d2f803619a5e3c7b1f4d8206";
     static final ObjectMapper OM = new ObjectMapper();
@@ -158,7 +183,9 @@ class CardSystemE2ETest {
     }
 
     static String login(String email) throws Exception {
-        Res r = call("POST", "/api/auth/login", null, Map.of("email", email, "password", "Test@123456"));
+        // Form đăng nhập bắt buộc có captcha; chạy E2E với backend tắt kiểm captcha (APP_CAPTCHA_ENABLED=false) nên gửi mã giả
+        Res r = call("POST", "/api/auth/login", null, Map.of("email", email, "password", "Test@123456",
+                "captchaId", "e2e", "captchaCode", "00000"));
         if (r.status() != 200) throw new IllegalStateException("Login " + email + " lỗi: " + r.raw());
         return r.get("token").asText();
     }
@@ -189,70 +216,93 @@ class CardSystemE2ETest {
         return props.lines().filter(l -> l.startsWith(key + "=")).findFirst().orElseThrow().split("=", 2)[1].trim();
     }
 
-    static final String SEED = """
-WITH ll AS (
-  INSERT INTO users(email,password,full_name,phone_number,role,status,created_at,updated_at,row_version,security_version,signing_key_verified)
-  VALUES ('landlord@e2e.test','$2a$10$YeSoNDdaNBOG6uEtCF/42ef5ZdTtBS/zlRZZsOIT3fo3LE6WaLiRC','Chu Tro E2E','0900000000','LANDLORD','ACTIVE',now(),now(),0,0,false) RETURNING id),
-p AS (INSERT INTO properties(name,address,billing_day,payment_deadline_day,created_at,updated_at,landlord_id)
-  SELECT '[E2E-TEST] Khu tro','1 Test',5,10,now(),now(),id FROM ll RETURNING id)
-INSERT INTO rooms(room_number,area,base_price,max_capacity,status,created_at,updated_at,property_id)
-  SELECT 'E2E-10'||g, 20, 3000000, 2, 'RENTED', now(), now(), p.id FROM p, generate_series(1,3) g;
-INSERT INTO users(email,password,full_name,phone_number,role,status,created_at,updated_at,row_version,security_version,signing_key_verified)
-  SELECT 'tenant'||g||'@e2e.test','$2a$10$YeSoNDdaNBOG6uEtCF/42ef5ZdTtBS/zlRZZsOIT3fo3LE6WaLiRC','Nguoi Thue '||g,'09111111'||g,'TENANT','ACTIVE',now(),now(),0,0,false FROM generate_series(1,3) g;
-INSERT INTO tenant_profiles(user_id,date_of_birth,created_at,updated_at)
-  SELECT id, DATE '2000-01-01' + (id % 300)::int, now(), now() FROM users WHERE email LIKE 'tenant%@e2e.test';
-INSERT INTO contracts(room_id,tenant_id,start_date,end_date,status,deposit_amount,deposit_status,created_at,updated_at)
-  SELECT r.id, u.id, current_date - 30, current_date + 365, 'ACTIVE', 3000000, 'PAID', now(), now()
-  FROM rooms r JOIN users u ON u.email = 'tenant'||right(r.room_number,1)||'@e2e.test'
-  WHERE r.room_number LIKE 'E2E-10%';
-            """;
-
-    static final String CLEANUP = """
+    /** Dọn theo id (email đã mã hóa nên không lọc LIKE được nữa). */
+    static String cleanupSql(Collection<Long> users) {
+        String u = users.isEmpty() ? "-1" : users.stream().map(String::valueOf).collect(java.util.stream.Collectors.joining(","));
+        return """
 DELETE FROM card_transactions WHERE card_id IN (SELECT s.id FROM smart_cards s JOIN rooms r ON r.id=s.room_id WHERE r.room_number LIKE 'E2E-%');
 DELETE FROM card_access_logs  WHERE card_id IN (SELECT s.id FROM smart_cards s JOIN rooms r ON r.id=s.room_id WHERE r.room_number LIKE 'E2E-%');
+DELETE FROM item_loans        WHERE card_id IN (SELECT s.id FROM smart_cards s JOIN rooms r ON r.id=s.room_id WHERE r.room_number LIKE 'E2E-%');
 DELETE FROM smart_card_keys   WHERE card_uid IN (SELECT s.card_uid FROM smart_cards s JOIN rooms r ON r.id=s.room_id WHERE r.room_number LIKE 'E2E-%');
 DELETE FROM smart_cards       WHERE room_id IN (SELECT id FROM rooms WHERE room_number LIKE 'E2E-%');
+DELETE FROM invoice_details   WHERE invoice_id IN (SELECT i.id FROM invoices i JOIN contracts c ON c.id=i.contract_id JOIN rooms r ON r.id=c.room_id WHERE r.room_number LIKE 'E2E-%');
+DELETE FROM invoices          WHERE contract_id IN (SELECT c.id FROM contracts c JOIN rooms r ON r.id=c.room_id WHERE r.room_number LIKE 'E2E-%');
+DELETE FROM contract_histories WHERE contract_id IN (SELECT c.id FROM contracts c JOIN rooms r ON r.id=c.room_id WHERE r.room_number LIKE 'E2E-%');
+DELETE FROM roommates         WHERE contract_id IN (SELECT c.id FROM contracts c JOIN rooms r ON r.id=c.room_id WHERE r.room_number LIKE 'E2E-%');
 DELETE FROM contracts         WHERE room_id IN (SELECT id FROM rooms WHERE room_number LIKE 'E2E-%');
+DELETE FROM room_services     WHERE room_id IN (SELECT id FROM rooms WHERE room_number LIKE 'E2E-%');
+DELETE FROM room_status_histories WHERE room_id IN (SELECT id FROM rooms WHERE room_number LIKE 'E2E-%');
+DELETE FROM tenant_histories  WHERE room_id IN (SELECT id FROM rooms WHERE room_number LIKE 'E2E-%');
+DELETE FROM utility_readings  WHERE room_id IN (SELECT id FROM rooms WHERE room_number LIKE 'E2E-%');
+DELETE FROM incidents         WHERE room_id IN (SELECT id FROM rooms WHERE room_number LIKE 'E2E-%');
 DELETE FROM rooms             WHERE room_number LIKE 'E2E-%';
 DELETE FROM parcel_lockers    WHERE property_id IN (SELECT id FROM properties WHERE name = '[E2E-TEST] Khu tro');
+DELETE FROM shared_items      WHERE property_id IN (SELECT id FROM properties WHERE name = '[E2E-TEST] Khu tro');
 DELETE FROM properties        WHERE name = '[E2E-TEST] Khu tro';
-DELETE FROM tenant_profiles   WHERE user_id IN (SELECT id FROM users WHERE email LIKE '%@e2e.test');
-DELETE FROM users             WHERE email LIKE '%@e2e.test';
-            """;
+DELETE FROM tenant_profiles   WHERE user_id IN (#USERS#);
+DELETE FROM system_audit_logs WHERE user_id IN (#USERS#);
+DELETE FROM notifications     WHERE user_id IN (#USERS#);
+DELETE FROM landlord_bank_accounts WHERE user_id IN (#USERS#);
+DELETE FROM users             WHERE id IN (#USERS#);
+""".replace("#USERS#", u);
+    }
+
+    /** id người dùng E2E còn sót (lần chạy trước bị ngắt) – tìm qua repository vì email được mã hóa. */
+    List<Long> conSot() {
+        List<Long> ids = new ArrayList<>();
+        for (String e : EMAILS) userRepo.findByEmail(e).ifPresent(x -> ids.add(x.getId()));
+        return ids;
+    }
 
     static long[] rooms;
 
     @BeforeAll
-    static void setUpData() throws Exception {
+    void setUpData() throws Exception {
         String props = Files.readString(Path.of("src/main/resources/application.properties"));
         db = DriverManager.getConnection(prop(props, "spring.datasource.url"), prop(props, "spring.datasource.username"),
                 prop(props, "spring.datasource.password"));
-        try (Statement st = db.createStatement()) {
-            st.execute(CLEANUP);   // dọn lần chạy trước (nếu bị ngắt giữa chừng)
-            st.execute(SEED);
-            List<Long> ids = new ArrayList<>();
-            try (ResultSet rs = st.executeQuery("SELECT id FROM rooms WHERE room_number LIKE 'E2E-10%' ORDER BY room_number")) {
-                while (rs.next()) ids.add(rs.getLong(1));
-            }
-            rooms = ids.stream().mapToLong(Long::longValue).toArray();
+        try (Statement st = db.createStatement()) { st.execute(cleanupSql(conSot())); } // lần chạy trước bị ngắt giữa chừng
+
+        var now = java.time.LocalDateTime.now();
+        var today = java.time.LocalDate.now();
+        String hash = "$2a$10$YeSoNDdaNBOG6uEtCF/42ef5ZdTtBS/zlRZZsOIT3fo3LE6WaLiRC"; // Test@123456
+        var ll = userRepo.save(com.example.QLPT.Enity.User.builder().email(EMAILS[0]).password(hash).fullName("Chu Tro E2E")
+                .phoneNumber("0900000000").role(com.example.QLPT.Enity.Enum.Enum.Role.LANDLORD)
+                .status(com.example.QLPT.Enity.Enum.Enum.UserStatus.ACTIVE).createdAt(now).updatedAt(now).build());
+        var p = propertyRepo.save(com.example.QLPT.Enity.Property.builder().name("[E2E-TEST] Khu tro").address("1 Test")
+                .billingDay(5).paymentDeadlineDay(10).landlord(ll).createdAt(now).updatedAt(now).build());
+        userIds = new long[4];
+        userIds[0] = ll.getId();
+        rooms = new long[3];
+        for (int g = 1; g <= 3; g++) {
+            var r = roomRepo.save(com.example.QLPT.Enity.Room.builder().property(p).roomNumber("E2E-10" + g)
+                    .area(java.math.BigDecimal.valueOf(20)).basePrice(java.math.BigDecimal.valueOf(3_000_000)).maxCapacity(2)
+                    .status(com.example.QLPT.Enity.Enum.Enum.RoomStatus.RENTED).createdAt(now).updatedAt(now).build());
+            var t = userRepo.save(com.example.QLPT.Enity.User.builder().email(EMAILS[g]).password(hash).fullName("Nguoi Thue " + (char) ('A' + g - 1))  // họ tên chỉ gồm chữ cái (validate khi cấp thẻ)
+                    .phoneNumber("09111111" + g).role(com.example.QLPT.Enity.Enum.Enum.Role.TENANT)
+                    .status(com.example.QLPT.Enity.Enum.Enum.UserStatus.ACTIVE).createdAt(now).updatedAt(now).build());
+            profileRepo.save(com.example.QLPT.Enity.TenantProfile.builder().user(t)
+                    .dateOfBirth(java.time.LocalDate.of(2000, 1, 1).plusDays(t.getId() % 300)).createdAt(now).updatedAt(now).build());
+            contractRepo.save(com.example.QLPT.Enity.Contract.builder().room(r).tenant(t).startDate(today.minusDays(30))
+                    .endDate(today.plusDays(365)).status(com.example.QLPT.Enity.Enum.Enum.ContractStatus.ACTIVE)
+                    .monthlyRent(java.math.BigDecimal.valueOf(3_000_000)).depositAmount(java.math.BigDecimal.valueOf(3_000_000))
+                    .depositStatus(com.example.QLPT.Enity.Enum.Enum.DepositStatus.PAID).build());
+            rooms[g - 1] = r.getId();
+            userIds[g] = t.getId();
         }
     }
 
     @AfterAll
-    static void cleanUpData() throws Exception {
+    void cleanUpData() throws Exception {
         if (db == null) return;
         List<Long> cardIds = new ArrayList<>();
         try (Statement st = db.createStatement();
              ResultSet rs = st.executeQuery("SELECT s.id FROM smart_cards s JOIN rooms r ON r.id = s.room_id WHERE r.room_number LIKE 'E2E-%'")) {
             while (rs.next()) cardIds.add(rs.getLong(1));
         }
-        List<Long> userIds = new ArrayList<>();
-        try (Statement st = db.createStatement();
-             ResultSet rs = st.executeQuery("SELECT id FROM users WHERE email LIKE '%@e2e.test'")) {
-            while (rs.next()) userIds.add(rs.getLong(1));
-        }
-        try (Statement st = db.createStatement()) { st.execute(CLEANUP); }
-        for (Long id : userIds) {   // ảnh chân dung test trong storage/users/{id}
+        List<Long> users = conSot();
+        try (Statement st = db.createStatement()) { st.execute(cleanupSql(users)); }
+        for (Long id : users) {   // ảnh chân dung test trong storage/users/{id}
             Path dir = Path.of("storage", "users", String.valueOf(id));
             if (Files.isDirectory(dir)) try (var files = Files.list(dir)) { for (Path f : files.toList()) Files.delete(f); }
             Files.deleteIfExists(dir);
@@ -359,7 +409,7 @@ DELETE FROM users             WHERE email LIKE '%@e2e.test';
             Res own = adoptPin(tenant[i], r);
             check("  người thuê " + (i + 1) + " đổi PIN ngẫu nhiên -> PIN của mình", own.status() == 200, own.raw());
             check("  trạng thái ACTIVE, tên người thuê đúng", "ACTIVE".equals(r.get("card").path("status").asText())
-                    && r.get("card").path("holderName").asText().equals("Nguoi Thue " + (i + 1)), r.get("card"));
+                    && r.get("card").path("holderName").asText().equals("Nguoi Thue " + (char) ('A' + i)), r.get("card"));
         }
         check("3 thẻ có 3 PIN ngẫu nhiên khác nhau", new HashSet<>(List.of(initialPins)).size() == 3, Arrays.toString(initialPins));
         check("3 thẻ có 3 UID khác nhau", new HashSet<>(List.of(uid)).size() == 3, Arrays.toString(uid));
@@ -369,11 +419,12 @@ DELETE FROM users             WHERE email LIKE '%@e2e.test';
         check("Cấp thẻ thiếu ảnh / sai định dạng => từ chối", noPhoto.status() >= 400);
 
         sec("1b. KHÓA RIÊNG TỪNG THẺ TRONG DATABASE");
-        String inList = "'" + String.join("','", uid) + "'";
-        check("smart_card_keys có đúng 3 dòng cho 3 thẻ", psql("select count(*) from smart_card_keys where card_uid in (" + inList + ")").equals("3"));
-        check("3 public key server khác nhau", psql("select count(distinct server_public_modulus) from smart_card_keys where card_uid in (" + inList + ")").equals("3"));
-        check("3 public key THẺ khác nhau", psql("select count(distinct public_key_modulus) from smart_cards where card_uid in (" + inList + ")").equals("3"));
-        String storedPriv = psql("select server_private_key from smart_card_keys where card_uid='" + uid[0] + "'");
+        // card_uid trong DB đã mã hóa AES (tất định, cùng khóa ở 2 bảng) => so theo id thẻ, nối 2 bảng bằng cột đã mã hóa
+        String inList = cardId[0] + "," + cardId[1] + "," + cardId[2];
+        check("smart_card_keys có đúng 3 dòng cho 3 thẻ", psql("select count(*) from smart_card_keys k JOIN smart_cards s ON s.card_uid = k.card_uid where s.id in (" + inList + ")").equals("3"));
+        check("3 public key server khác nhau", psql("select count(distinct k.server_public_modulus) from smart_card_keys k JOIN smart_cards s ON s.card_uid = k.card_uid where s.id in (" + inList + ")").equals("3"));
+        check("3 public key THẺ khác nhau", psql("select count(distinct public_key_modulus) from smart_cards where id in (" + inList + ")").equals("3"));
+        String storedPriv = psql("select k.server_private_key from smart_card_keys k JOIN smart_cards s ON s.card_uid = k.card_uid where s.id=" + cardId[0]);
         boolean plain;
         try { KeyFactory.getInstance("RSA").generatePrivate(new PKCS8EncodedKeySpec(Base64.getDecoder().decode(storedPriv))); plain = true; }
         catch (Exception e) { plain = false; }
@@ -394,7 +445,7 @@ DELETE FROM users             WHERE email LIKE '%@e2e.test';
                         new Color(img.getRGB(2, 2)) + " vs " + colors[i]);
             }
             check("  server đối chiếu: ảnh trên chip đúng ảnh đã cấp (SHA-256)", r.get("photoMatchesServer").asBoolean(false), r.json());
-            check("  họ tên + phòng trên chip là của người thuê " + (i + 1), ("Nguoi Thue " + (i + 1)).equals(r.get("holderName").asText())
+            check("  họ tên + phòng trên chip là của người thuê " + (i + 1), ("Nguoi Thue " + (char) ('A' + i)).equals(r.get("holderName").asText())
                     && ("E2E-10" + (i + 1)).equals(r.get("roomNumber").asText()) && r.get("matchesServer").asBoolean(), r.json());
         }
         check("3 ảnh trên 3 chip khác nhau", new HashSet<>(List.of(chipPhotos)).size() == 3);
@@ -411,8 +462,9 @@ DELETE FROM users             WHERE email LIKE '%@e2e.test';
         insert(ll, uid[1]);
         String p2 = call("POST", "/api/landlady/cards/" + cardId[1] + "/read", ll, Map.of("pin", "2703", "includeImage", true)).get("photoBase64").asText();
         check("  thẻ 2 vẫn giữ nguyên ảnh cũ (không bị ảnh hưởng)", p2.equals(chipPhotos[1]));
+        // Thiết kế hiện tại: ảnh người thuê chỉ xem được khi đọc chip bằng PIN – API ảnh của chủ trọ luôn từ chối
         Res srvPhoto = call("GET", "/api/landlady/cards/" + cardId[0] + "/photo", ll, null);
-        check("  ảnh bản đầy đủ trên server cũng đã cập nhật", srvPhoto.status() == 200);
+        check("  chủ trọ KHÔNG tải được ảnh khi chưa có PIN người thuê", srvPhoto.status() == 404, srvPhoto.status());
         Res tPhoto = call("GET", "/api/tenant/card/photo", tenant[1], null);
         check("Người thuê 2 xem ảnh thẻ của mình", tPhoto.status() == 200);
         Res tCard = call("GET", "/api/tenant/card", tenant[1], null);
@@ -424,7 +476,7 @@ DELETE FROM users             WHERE email LIKE '%@e2e.test';
         // Thẻ 3 đang nằm trong đầu đọc
         Res rd = call("POST", "/api/landlady/cards/" + cardId[2] + "/read", ll, Map.of("pin", "2703", "includeImage", true));
         check("Đọc chip bằng PIN đúng", rd.status() == 200, rd.raw());
-        check("  họ tên trên chip = server", "Nguoi Thue 3".equals(rd.get("holderName").asText()), rd.get("holderName"));
+        check("  họ tên trên chip = server", "Nguoi Thue C".equals(rd.get("holderName").asText()), rd.get("holderName"));
         check("  có ngày sinh, ngày ĐK, hạn SD, số phòng", !rd.get("dateOfBirth").isNull() && !rd.get("issuedDate").isNull()
                 && !rd.get("expiryDate").isNull() && "E2E-103".equals(rd.get("roomNumber").asText()), rd.json());
         check("  có ảnh trên chip", rd.get("photoBase64").asText("").length() > 100);
@@ -438,7 +490,7 @@ DELETE FROM users             WHERE email LIKE '%@e2e.test';
         check("Chủ trọ sửa thông tin KHÔNG có PIN người thuê => chặn", updNo.status() == 400, updNo.raw());
         Res updBad = call("PUT", "/api/landlady/cards/" + cardId[2] + "/info", ll, Map.of("holderName", "Hacker", "pin", "0000"));
         check("  sai PIN người thuê => chip từ chối, tên không đổi", updBad.status() == 422
-                && "Nguoi Thue 3".equals(call("GET", "/api/landlady/cards/" + cardId[2], ll, null).get("card").path("holderName").asText()), updBad.raw());
+                && "Nguoi Thue C".equals(call("GET", "/api/landlady/cards/" + cardId[2], ll, null).get("card").path("holderName").asText()), updBad.raw());
         Res upd = call("PUT", "/api/landlady/cards/" + cardId[2] + "/info", ll, Map.of("holderName", "Nguyen Van Ba", "pin", "2703"));
         check("Sửa họ tên khi người thuê nhập PIN (ghi chip bằng lệnh server ký)", upd.status() == 200, upd.raw());
         Res rd2 = call("POST", "/api/landlady/cards/" + cardId[2] + "/read", ll, Map.of("pin", "2703"));
@@ -477,9 +529,9 @@ DELETE FROM users             WHERE email LIKE '%@e2e.test';
         Res lkNo = term("POST", "/access", Map.of("cardUid", uid[2], "pin", "2703", "action", "LOCKER_OPEN"));
         check("Mở tủ khi chưa được giao tủ => từ chối", lkNo.status() == 400 && lkNo.raw().contains("chưa được chủ trọ giao tủ"), lkNo.raw());
         long propId = Long.parseLong(psql("select id from properties where name='[E2E-TEST] Khu tro'"));
-        long t3 = Long.parseLong(psql("select id from users where email='tenant3@e2e.test'"));
+        long t3 = userIds[3];
         Res lkOpt = call("GET", "/api/landlady/lockers/options", ll, null);
-        check("Chủ trọ thấy khu trọ + người thuê để giao tủ", lkOpt.status() == 200 && lkOpt.raw().contains("Nguoi Thue 3"), lkOpt.raw());
+        check("Chủ trọ thấy khu trọ + người thuê để giao tủ", lkOpt.status() == 200 && lkOpt.raw().contains("Nguoi Thue C"), lkOpt.raw());
         Res lk1 = call("POST", "/api/landlady/lockers", ll, Map.of("propertyId", propId, "lockerNumber", "E07", "tenantId", t3));
         check("Chủ trọ đăng ký tủ E07 + giao cho người thuê 3", lk1.status() == 200, lk1.raw());
         Res lk2 = call("POST", "/api/landlady/lockers", ll, Map.of("propertyId", propId, "lockerNumber", "E08"));
@@ -530,14 +582,11 @@ DELETE FROM users             WHERE email LIKE '%@e2e.test';
         String wrong = code1.equals("000000") ? "111111" : "000000";
         Res cw = call("POST", base + "/credit", ll, Map.of("pin", "2703", "amount", 5000, "requestId", req1, "otp", wrong));
         check("Sai OTP => chặn", cw.status() == 400, cw.raw());
-        Res cNoPin = call("POST", base + "/credit", ll, Map.of("amount", 5000, "requestId", req1, "otp", code1));
-        check("Nạp đúng OTP nhưng KHÔNG có PIN thẻ => chặn", cNoPin.status() == 400, cNoPin.raw());
-        Res cBadPin = call("POST", base + "/credit", ll, Map.of("pin", "0000", "amount", 5000, "requestId", req1, "otp", code1));
-        check("Nạp đúng OTP nhưng SAI PIN => CHIP từ chối, còn 4 lần", cBadPin.status() == 422 && cBadPin.get("pinTriesRemaining").asInt() == 4, cBadPin.raw());
+        // Thiết kế hiện tại (CardWalletService): NẠP chỉ cần OTP của người thuê + lệnh server ký RSA; TRỪ tiền mới cần PIN.
         Res cAmt = call("POST", base + "/credit", ll, Map.of("pin", "2703", "amount", 9000, "requestId", req1, "otp", code1));
         check("Đổi số tiền (9.000) với mã của 5.000 => chặn", cAmt.status() == 400, cAmt.raw());
-        Res c1 = call("POST", base + "/credit", ll, Map.of("pin", "2703", "amount", 5000, "requestId", req1, "otp", code1, "description", "E2E nap"));
-        check("Nạp 5.000 với đúng OTP", c1.status() == 200 && c1.get("balance").asInt() == 5000, c1.raw());
+        Res c1 = call("POST", base + "/credit", ll, Map.of("amount", 5000, "requestId", req1, "otp", code1, "description", "E2E nap"));
+        check("Nạp 5.000 với đúng OTP (không cần PIN)", c1.status() == 200 && c1.get("balance").asInt() == 5000, c1.raw());
         check("  biên lai do chip ký hợp lệ (macValid)", c1.get("macValid").asBoolean());
         Res cReuse = call("POST", base + "/credit", ll, Map.of("pin", "2703", "amount", 5000, "requestId", req1, "otp", code1));
         check("Dùng lại OTP đã dùng => chặn", cReuse.status() == 400, cReuse.raw());
@@ -570,10 +619,9 @@ DELETE FROM users             WHERE email LIKE '%@e2e.test';
         check("Nhập lại PIN đúng với CÙNG OTP => trừ 1.200, còn 3.800", dOk.status() == 200 && dOk.get("balance").asInt() == 3800, dOk.raw());
         check("  biên lai chip ký hợp lệ", dOk.get("macValid").asBoolean());
         Thread.sleep(15500);
+        // Server chặn ngay từ bước xin OTP theo số dư chip đã biết (không gửi OTP vô ích tới người thuê)
         Res d2 = term("POST", "/wallet/otp", Map.of("cardUid", uid[2], "type", "DEBIT", "amount", 9000));
-        String d2c = tenantOtp(tenant[2], d2.get("requestId").asText());
-        Res dPoor = term("POST", "/wallet/execute", Map.of("cardUid", uid[2], "type", "DEBIT", "amount", 9000, "requestId", d2.get("requestId").asText(), "otp", d2c, "pin", "2703"));
-        check("Thanh toán 9.000 khi chỉ còn 3.800 => chip từ chối", dPoor.status() == 422, dPoor.raw());
+        check("Thanh toán 9.000 khi chỉ còn 3.800 => chặn ngay, không gửi OTP", d2.status() == 400 && d2.msg().contains("không đủ"), d2.raw());
         Thread.sleep(15500);
         Res d3 = term("POST", "/wallet/otp", Map.of("cardUid", uid[2], "type", "DEBIT", "amount", 500));
         Res cancel = call("DELETE", "/api/tenant/card/otp/" + d3.get("requestId").asText(), tenant[2], null);
@@ -591,9 +639,9 @@ DELETE FROM users             WHERE email LIKE '%@e2e.test';
         Res d4Ok = term("POST", "/wallet/execute", Map.of("cardUid", uid[2], "type", "DEBIT", "amount", 300, "requestId", d4.get("requestId").asText(), "pin", "2703"));
         check("  chỉ nhập lại PIN => trừ 300, còn 3.500", d4Ok.status() == 200 && d4Ok.get("balance").asInt() == 3500 && d4Ok.get("macValid").asBoolean(), d4Ok.raw());
         Thread.sleep(15500); // chống spam OTP 15 giây/thẻ
+        // Thiết kế hiện tại: máy quẹt KHÔNG nạp tiền – chỉ chủ trọ nạp ở ứng dụng quản trị (luôn cần OTP người thuê)
         Res cNoOtp2 = term("POST", "/wallet/otp", Map.of("cardUid", uid[2], "type", "CREDIT", "amount", 100));
-        check("  tắt OTP thanh toán nhưng NẠP TIỀN vẫn luôn cần OTP", cNoOtp2.status() == 200 && cNoOtp2.get("otpRequired").asBoolean(), cNoOtp2.raw());
-        call("DELETE", "/api/tenant/card/otp/" + cNoOtp2.get("requestId").asText(), tenant[2], null);
+        check("  máy quẹt không nạp tiền được", cNoOtp2.status() == 400 && cNoOtp2.msg().contains("admin"), cNoOtp2.raw());
         Res on = call("PUT", "/api/tenant/card/settings", tenant[2], Map.of("paymentOtpRequired", true));
         check("Người thuê bật lại OTP thanh toán", on.status() == 200 && on.get("paymentOtpRequired").asBoolean(), on.raw());
         Res txs = call("GET", "/api/tenant/card/transactions", tenant[2], null);
@@ -609,7 +657,7 @@ DELETE FROM users             WHERE email LIKE '%@e2e.test';
         check("Người thuê đổi PIN 2703 -> 135790", cp.status() == 200, cp.raw());
         check("  PIN cũ không còn dùng được", call("POST", base + "/pin/verify", ll, Map.of("pin", "2703")).status() == 422);
         check("  PIN mới dùng được", call("POST", base + "/pin/verify", ll, Map.of("pin", "135790")).status() == 200);
-        Res cpOther = call("POST", "/api/tenant/card/pin/change", tenant[0], Map.of("oldPin", "2703", "newPin", "111111"));
+        Res cpOther = call("POST", "/api/tenant/card/pin/change", tenant[0], Map.of("oldPin", "2703", "newPin", "246813")); // PIN không "dễ đoán" để tới được bước kiểm thẻ
         check("Người thuê 1 không đổi được PIN khi thẻ 3 đang cắm (sai thẻ) => 409", cpOther.status() == 409, cpOther.raw());
         int last = -1;
         for (int i = 0; i < 5; i++) last = call("POST", base + "/pin/verify", ll, Map.of("pin", "000000")).get("pinTriesRemaining").asInt();
@@ -618,11 +666,19 @@ DELETE FROM users             WHERE email LIKE '%@e2e.test';
         check("Khóa rồi thì PIN đúng cũng bị từ chối", locked.status() == 422 && "6983".equals(locked.get("sw").asText()), locked.raw());
         Res lockedSwipe = term("POST", "/access", Map.of("cardUid", uid[2], "pin", "135790", "action", "GATE_OPEN"));
         check("Thẻ khóa PIN => không mở cổng", lockedSwipe.status() >= 400 || !lockedSwipe.get("granted").asBoolean(true), lockedSwipe.raw());
-        check("Chủ trọ KHÔNG tự mở khóa PIN được (phải có mã từ app người thuê)",
-                call("POST", base + "/pin/unblock", ll, null).status() >= 400
-                && call("POST", base + "/pin/verify", ll, Map.of("pin", "135790")).status() == 422);
+        Res unb = call("POST", base + "/pin/unblock", ll, null);
+        Res ver = call("POST", base + "/pin/verify", ll, Map.of("pin", "135790"));
+        check("Chủ trọ KHÔNG tự mở khóa PIN được (phải có mã từ app người thuê)", unb.status() >= 400 && ver.status() == 422,
+                unb.status() + " " + unb.raw() + " | " + ver.status() + " " + ver.raw());
         check("Không còn API đặt lại PIN 1 bước (bắt buộc mã từ app người thuê)", call("POST", base + "/pin/reset", ll, null).status() >= 400);
         Res rq = call("POST", base + "/pin/reset/request", ll, null);
+        if (rq.status() == 400 && rq.msg().contains("Mở khóa")) {
+            // Máy quẹt (nếu đang chạy) thấy chip hết lượt PIN => tự khóa thẻ. Đặt lại PIN phải báo "Mở khóa trước",
+            // không gửi mã rồi mới hỏng ở chip (nhật ký kiểm thử #71).
+            check("  thẻ bị máy quẹt tự khóa => đặt lại PIN báo Mở khóa trước, không gửi mã", true);
+            check("  chủ trọ mở khóa thẻ", call("PUT", base + "/status", ll, Map.of("status", "ACTIVE")).status() == 200);
+            rq = call("POST", base + "/pin/reset/request", ll, null);
+        }
         check("Chủ trọ bấm đặt lại PIN => server gửi mã về app người thuê", rq.status() == 200, rq.raw());
         String rqId = rq.get("requestId").asText();
         String rqCode = tenantOtp(tenant[2], rqId);
@@ -641,19 +697,17 @@ DELETE FROM users             WHERE email LIKE '%@e2e.test';
 
         // ---------------------------------------------------------------------------------
         sec("7. TRẠNG THÁI THẺ & HỢP ĐỒNG");
-        Res stNo = call("PUT", base + "/status", ll, Map.of("status", "LOCKED"));
-        check("Chủ trọ khóa thẻ KHÔNG có PIN người thuê => chặn", stNo.status() == 400, stNo.raw());
-        Res stBad = call("PUT", base + "/status", ll, Map.of("status", "LOCKED", "pin", "0000"));
-        check("  sai PIN người thuê => chặn, thẻ vẫn ACTIVE", stBad.status() == 422
-                && "ACTIVE".equals(psql("select status from smart_cards where id=" + cardId[2])), stBad.raw());
-        Res stOk = call("PUT", base + "/status", ll, Map.of("status", "LOCKED", "pin", "2703"));
-        check("  người thuê nhập PIN => khóa thẻ", stOk.status() == 200 && "LOCKED".equals(stOk.get("status").asText()), stOk.raw());
+        // Thiết kế hiện tại (SmartCardService.setStatus): chủ trọ khóa / mở KHÔNG cần PIN người thuê (thẻ có thể đã mất)
+        Res stOk = call("PUT", base + "/status", ll, Map.of("status", "LOCKED"));
+        check("Chủ trọ khóa thẻ (không cần PIN – thẻ có thể đã mất)", stOk.status() == 200 && "LOCKED".equals(stOk.get("status").asText()), stOk.raw());
+        check("  khóa lần 2 => báo đã khóa", call("PUT", base + "/status", ll, Map.of("status", "LOCKED")).status() == 400);
         Res lSw = term("POST", "/access", Map.of("cardUid", uid[2], "pin", "2703", "action", "GATE_OPEN"));
         check("Thẻ LOCKED => không mở cổng", lSw.status() >= 400 || !lSw.get("granted").asBoolean(true), lSw.raw());
         Res lOtp = call("POST", base + "/wallet/otp", ll, Map.of("type", "CREDIT", "amount", 100));
         check("Thẻ LOCKED => không gửi được OTP ví", lOtp.status() == 400, lOtp.raw());
-        check("Mở lại ACTIVE (người thuê nhập PIN)", call("PUT", base + "/status", ll, Map.of("status", "ACTIVE", "pin", "2703")).status() == 200);
-        check("  mở cổng được", term("POST", "/access", Map.of("cardUid", uid[2], "pin", "2703", "action", "GATE_OPEN")).get("granted").asBoolean());
+        check("Mở lại ACTIVE", call("PUT", base + "/status", ll, Map.of("status", "ACTIVE")).status() == 200);
+        Res moLai = term("POST", "/access", Map.of("cardUid", uid[2], "pin", "2703", "action", "GATE_OPEN"));
+        check("  mở cổng được", moLai.get("granted").asBoolean(), moLai.raw());
         psql("update contracts set status='TERMINATED' where room_id=" + rooms[2]);
         Res tSw = term("POST", "/access", Map.of("cardUid", uid[2], "pin", "2703", "action", "GATE_OPEN"));
         check("Hợp đồng đã kết thúc => không mở cổng", tSw.status() >= 400 || !tSw.get("granted").asBoolean(true), tSw.raw());
@@ -669,7 +723,7 @@ DELETE FROM users             WHERE email LIKE '%@e2e.test';
         Res b1 = term("POST", "/login", Map.of("cardUid", uid[0], "pin", "2703"));
         check("Số dư thẻ 1 = 0 (độc lập với thẻ 3 = 3.500)", b1.get("balance").asInt() == 0, b1.raw());
         Res r1 = call("POST", "/api/landlady/cards/" + cardId[0] + "/read", ll, Map.of("pin", "2703"));
-        check("Thẻ 1 chứa đúng thông tin người thuê 1", "Nguoi Thue 1".equals(r1.get("holderName").asText()), r1.get("holderName"));
+        check("Thẻ 1 chứa đúng thông tin người thuê 1", "Nguoi Thue A".equals(r1.get("holderName").asText()), r1.get("holderName"));
         check("Cắm thẻ 2", insert(ll, uid[1]).status() == 200);
         Res o4 = call("POST", "/api/landlady/cards/" + cardId[1] + "/wallet/otp", ll, Map.of("type", "CREDIT", "amount", 2000));
         Res cr2 = call("POST", "/api/landlady/cards/" + cardId[1] + "/credit", ll, Map.of("pin", "2703", "amount", 2000,
@@ -709,8 +763,9 @@ DELETE FROM users             WHERE email LIKE '%@e2e.test';
         check("Thẻ thu hồi không mở cổng", rSw.status() >= 400 || !rSw.get("granted").asBoolean(true), rSw.raw());
         Res re = issue(ll, rooms[0], photo(Color.GRAY));
         check("Cấp lại CHÍNH thẻ 1 cho phòng 1", re.status() == 200 && uid[0].equals(re.get("card").path("cardUid").asText()), re.raw());
-        check("  cấp lại => PIN ngẫu nhiên mới", adoptPin(tenant[0], re).status() == 200);
-        check("  dùng lại đúng khóa cũ, không sinh khóa mới", psql("select count(*) from smart_card_keys where card_uid='" + uid[0] + "'").equals("1"));
+        Res apRe = adoptPin(tenant[0], re);
+        check("  cấp lại => PIN ngẫu nhiên mới", apRe.status() == 200, apRe.raw());
+        check("  dùng lại đúng khóa cũ, không sinh khóa mới", psql("select count(*) from smart_card_keys k JOIN smart_cards s ON s.card_uid = k.card_uid where s.id=" + cardId[0]).equals("1"));
         Res s1b = term("POST", "/access", Map.of("cardUid", uid[0], "pin", "2703", "action", "GATE_OPEN"));
         check("  thẻ cấp lại mở cổng được", s1b.get("granted").asBoolean(), s1b.raw());
         Res reOwned = issue(ll, rooms[2], photo(Color.ORANGE));
@@ -725,7 +780,7 @@ DELETE FROM users             WHERE email LIKE '%@e2e.test';
 
         // ---------------------------------------------------------------------------------
         sec("11. HỒ SƠ NGƯỜI THUÊ <-> THẺ (cấp 1 chạm, sửa người dùng => chờ người thuê nhập PIN để ghi chip)");
-        long t1 = Long.parseLong(psql("select id from users where email='tenant1@e2e.test'"));
+        long t1 = userIds[1];
         Res cand = call("GET", "/api/landlady/cards/issue/candidates", ll, null);
         JsonNode c1n = null;
         for (JsonNode n : cand.json()) if (n.path("roomId").asLong() == rooms[0]) c1n = n;
@@ -773,8 +828,8 @@ DELETE FROM users             WHERE email LIKE '%@e2e.test';
         check("Cho thẻ vào máy => nhận ra chủ thẻ", ins.status() == 200 && "Nguoi Thue Moi".equals(ins.get("holderName").asText())
                 && ins.get("pinTriesRemaining").asInt() == 5, ins.raw());
         Res rdr1 = send(terminalReq("GET", "/reader", null, sec));
-        check("Máy quẹt dò đầu đọc => thấy thẻ vừa cắm + chủ thẻ", rdr1.status() == 200 && rdr1.get("cardPresent").asBoolean()
-                && autoUid.equals(rdr1.get("cardUid").asText()) && "Nguoi Thue Moi".equals(rdr1.get("holderName").asText()), rdr1.raw());
+        check("Máy quẹt dò đầu đọc => thấy thẻ vừa cắm (chưa PIN: không lộ họ tên)", rdr1.status() == 200 && rdr1.get("cardPresent").asBoolean()
+                && autoUid.equals(rdr1.get("cardUid").asText()) && rdr1.get("holderName").isMissingNode(), rdr1.raw());
         long seq1 = rdr1.get("insertSeq").asLong();
         Res ej = send(terminalReq("POST", "/eject", new HashMap<>(), sec));
         Res rdr2 = send(terminalReq("GET", "/reader", null, sec));
@@ -794,28 +849,28 @@ DELETE FROM users             WHERE email LIKE '%@e2e.test';
         check("Nhập đúng PIN => đọc thông tin giải mã từ chip", lg.status() == 200
                 && lg.get("chipInfo").asText().startsWith("Nguoi Thue Moi|15/07/1998|"), lg.raw());
         check("  có ảnh từ chip + số dư 0", !lg.get("imageBase64").asText("").isEmpty() && lg.get("balance").asInt() == 0);
-        for (String act : List.of("GATE_OPEN", "ITEM_BORROW", "ITEM_RETURN")) {
+        for (String act : List.of("GATE_OPEN")) { // mượn / trả đồ có API riêng /items/borrow, /items/return (mục 3)
             Res a = send(terminalReq("POST", "/access", Map.of("cardUid", autoUid, "pin", "2703", "action", act, "note", "E2E " + act), sec));
             check("Máy quẹt: " + act + " (PIN + chip ký RSA)", a.status() == 200 && a.get("granted").asBoolean(), a.raw());
         }
-        check("  nhật ký ghi đúng máy quẹt E2E-MAY-QUET", psql("select count(*) from card_access_logs where card_id=" + autoId
-                + " and device_id='E2E-MAY-QUET'").equals("3"));
+        String nk = psql("select string_agg(action, ',' order by id) from card_access_logs where card_id=" + autoId
+                + " and device_id='MAY-QUET-01'"); // terminalReq ký với X-Gateway-Id MAY-QUET-01
+        check("  nhật ký ghi đúng máy quẹt MAY-QUET-01", "GATE_OPEN".equals(nk), nk);
         Res aBadPin = send(terminalReq("POST", "/access", Map.of("cardUid", autoUid, "pin", "1111", "action", "GATE_OPEN"), sec));
         check("Sai PIN khi mở cổng => không mở", aBadPin.status() >= 400 || !aBadPin.get("granted").asBoolean(true), aBadPin.raw());
         Res aBadAct = send(terminalReq("POST", "/access", Map.of("cardUid", autoUid, "pin", "2703", "action", "HACK"), sec));
         check("Chức năng lạ => từ chối", aBadAct.status() == 400, aBadAct.raw());
         Res mo = send(terminalReq("POST", "/wallet/otp", Map.of("cardUid", autoUid, "type", "CREDIT", "amount", 3000), sec));
-        check("Nạp tiền: server gửi OTP lớp 2", mo.status() == 200, mo.raw());
-        String mReq = mo.get("requestId").asText(), mCode = tenantOtp(tenant[0], mReq);
-        Res mBadPin = send(terminalReq("POST", "/wallet/execute", Map.of("cardUid", autoUid, "type", "CREDIT", "amount", 3000,
-                "requestId", mReq, "otp", mCode, "pin", "9999"), sec));
-        check("  đúng OTP + SAI PIN => chip không cộng tiền", mBadPin.status() == 422, mBadPin.raw());
-        Res mBadOtp = send(terminalReq("POST", "/wallet/execute", Map.of("cardUid", autoUid, "type", "CREDIT", "amount", 3000,
-                "requestId", mReq, "otp", mCode.equals("000000") ? "111111" : "000000", "pin", "2703"), sec));
-        check("  đúng PIN + SAI OTP => server chặn", mBadOtp.status() == 400, mBadOtp.raw());
-        Res mOk = send(terminalReq("POST", "/wallet/execute", Map.of("cardUid", autoUid, "type", "CREDIT", "amount", 3000,
-                "requestId", mReq, "otp", mCode, "pin", "2703"), sec));
-        check("  đúng PIN + đúng OTP => chip nạp 3.000, biên lai hợp lệ", mOk.status() == 200 && mOk.get("balance").asInt() == 3000
+        check("Máy quẹt không nạp tiền (chỉ chủ trọ nạp)", mo.status() == 400, mo.raw());
+        String autoBase = "/api/landlady/cards/" + autoId;
+        Res mo2 = call("POST", autoBase + "/wallet/otp", ll, Map.of("type", "CREDIT", "amount", 3000));
+        check("Chủ trọ nạp: server gửi OTP lớp 2 tới người thuê", mo2.status() == 200, mo2.raw());
+        String mReq = mo2.get("requestId").asText(), mCode = tenantOtp(tenant[0], mReq);
+        Res mBadOtp = call("POST", autoBase + "/credit", ll, Map.of("amount", 3000, "requestId", mReq,
+                "otp", mCode.equals("000000") ? "111111" : "000000"));
+        check("  SAI OTP => server chặn", mBadOtp.status() == 400, mBadOtp.raw());
+        Res mOk = call("POST", autoBase + "/credit", ll, Map.of("amount", 3000, "requestId", mReq, "otp", mCode));
+        check("  đúng OTP => chip nạp 3.000, biên lai hợp lệ", mOk.status() == 200 && mOk.get("balance").asInt() == 3000
                 && mOk.get("macValid").asBoolean(), mOk.raw());
         Thread.sleep(15500);
         Res po = send(terminalReq("POST", "/wallet/otp", Map.of("cardUid", autoUid, "type", "DEBIT", "amount", 1200), sec));

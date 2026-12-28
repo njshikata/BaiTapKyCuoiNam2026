@@ -1,11 +1,13 @@
 // Đường dẫn: lib/Source/scr/HomePage/User/UseInforScreen.dart
 
+import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter/material.dart';
 import 'package:qlpt_frontend/Source/perf/PerfLabScreen.dart';
 import 'package:qlpt_frontend/Source/api/User/Infor/InforAPI.dart';
 import 'package:qlpt_frontend/Source/api/User/Infor/InforDTO.dart';
 import 'package:qlpt_frontend/Source/scr/Login/LoginScreen.dart';
 import 'package:qlpt_frontend/Source/security/Security.dart';
+import 'DoiMatKhauDialog.dart';
 
 class UseInforScreen extends StatefulWidget {
   const UseInforScreen({super.key});
@@ -107,7 +109,8 @@ class _UseInforScreenState extends State<UseInforScreen> {
                       radius: 50,
                       backgroundColor: Colors.green.shade100,
                       child: Text(
-                        profile.fullName.isNotEmpty ? profile.fullName[0].toUpperCase() : "U",
+                        // Tên người Việt gọi theo chữ cuối ("Nguyễn Văn An" -> "A"), trước đây lấy chữ đầu (họ)
+                        profile.fullName.trim().isNotEmpty ? profile.fullName.trim().split(RegExp(r'\s+')).last[0].toUpperCase() : "U",
                         style: TextStyle(fontSize: 40, fontWeight: FontWeight.bold, color: Colors.green.shade800),
                       ),
                     ),
@@ -147,11 +150,33 @@ class _UseInforScreenState extends State<UseInforScreen> {
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                     ),
-                    onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PerfLabScreen())),
-                    icon: const Icon(Icons.speed),
-                    label: const Text("Hiệu năng & Demo"),
+                    onPressed: () async {
+                      if (await DoiMatKhauDialog.show(context) && context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                            content: Text('Đã đổi mật khẩu. Các thiết bị khác đã bị đăng xuất.')));
+                      }
+                    },
+                    icon: const Icon(Icons.lock_reset),
+                    label: const Text("Đổi mật khẩu"),
                   ),
                 ),
+                // Màn đo hiệu năng / dữ liệu demo chỉ dành cho bản debug/profile: trước đây người thuê (bản phát hành) bấm
+                // được "Tắt hết tối ưu" (bỏ cache, lưu bền) và đọc được mật khẩu người thuê demo
+                if (!kReleaseMode) ...[
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                      ),
+                      onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PerfLabScreen())),
+                      icon: const Icon(Icons.speed),
+                      label: const Text("Hiệu năng & Demo"),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 12),
                 SizedBox(
                   width: double.infinity,

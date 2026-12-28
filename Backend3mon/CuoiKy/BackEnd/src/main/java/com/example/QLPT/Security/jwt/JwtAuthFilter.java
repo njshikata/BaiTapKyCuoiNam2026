@@ -47,6 +47,16 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                     return;
                 }
 
+                // Mật khẩu đã đổi sau khi phát token (tự đổi ở máy khác / chủ trọ đặt lại / nghi lộ mật khẩu)
+                // => phiên cũ hết hiệu lực ngay.
+                if (!jwtUtils.khopMatKhau(jwt, userDetails.getPassword())) {
+                    response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
+                    response.setContentType("text/plain; charset=UTF-8");
+                    response.setHeader("X-Session-Revoked", "1");
+                    response.getWriter().write("Mật khẩu tài khoản vừa được đổi. Vui lòng đăng nhập lại bằng mật khẩu mới.");
+                    return;
+                }
+
                 // Set quyền vào Security Context
                 UsernamePasswordAuthenticationToken authentication = new UsernamePasswordAuthenticationToken(
                         userDetails, null, userDetails.getAuthorities());

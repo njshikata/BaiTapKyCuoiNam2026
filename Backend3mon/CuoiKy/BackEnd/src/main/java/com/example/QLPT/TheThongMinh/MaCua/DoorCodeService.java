@@ -59,6 +59,7 @@ public class DoorCodeService {
     public Map<String, Object> change(String code) {
         String c = code == null ? "" : code.trim();
         if (!c.matches("\\d{4,8}")) throw new IllegalArgumentException("Mã chung gồm 4-8 chữ số");
+        if (maYeu(c)) throw new IllegalArgumentException("Mã chung quá dễ đoán (toàn 1 chữ số hoặc dãy liên tiếp như 1234) – chọn mã khác");
         byte[] salt = new byte[16];
         RANDOM.nextBytes(salt);
         DoorCode d = repo.findById(ID).orElseGet(() -> DoorCode.builder().id(ID).version(0L).build());
@@ -103,5 +104,17 @@ public class DoorCodeService {
         } catch (Exception e) {
             throw new IllegalStateException("Không băm được mã cửa", e);
         }
+    }
+
+    /** Mã cửa dùng chung cho cả khu: chặn "0000", "1111", "1234", "9876"… (đoán được ngay). */
+    public static boolean maYeu(String c) {
+        boolean giongNhau = c.chars().distinct().count() == 1;
+        boolean tang = true, giam = true;
+        for (int i = 1; i < c.length(); i++) {
+            int d = c.charAt(i) - c.charAt(i - 1);
+            if (d != 1 && d != -9) tang = false;
+            if (d != -1 && d != 9) giam = false;
+        }
+        return giongNhau || tang || giam;
     }
 }

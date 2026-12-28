@@ -205,6 +205,16 @@ public class SmartCardService {
                     + " chưa có ngày sinh. Hãy cập nhật ở mục Quản lý người dùng trước khi cấp thẻ");
         }
 
+        // Kiểm dữ liệu sẽ ghi lên chip TRƯỚC khi động vào đầu đọc
+        {
+            String ten = blankToNull(req.getHolderName()) != null ? req.getHolderName().trim() : tenant.getFullName();
+            LocalDate ns = req.getDateOfBirth() != null ? req.getDateOfBirth() : profileDob;
+            LocalDate cap = req.getIssuedDate() != null ? req.getIssuedDate() : LocalDate.now();
+            LocalDate han = req.getExpiryDate() != null ? req.getExpiryDate()
+                    : (contract.getEndDate() != null ? contract.getEndDate() : cap.plusYears(1));
+            kiemThongTinThe(ten, ns, cap, han);
+        }
+
         // 1. Chọn thẻ trong đầu đọc + xác thực/gán ID thẻ chuẩn không trùng lặp (HHmmssddMMyyyy-QLPT-FP8-ENT8)
         JsonNode pk = usableCardInReader();
         String mod = pk.path("modulusHex").asText(), exp = pk.path("exponentHex").asText();
@@ -222,6 +232,14 @@ public class SmartCardService {
         LocalDate expiry = req.getExpiryDate() != null ? req.getExpiryDate()
                 : (contract.getEndDate() != null ? contract.getEndDate() : issued.plusYears(1));
         if (expiry.isBefore(issued)) throw new IllegalArgumentException("Hạn sử dụng phải sau ngày đăng ký");
+        // Trước đây nhận cả ngày cấp năm 2030, hạn 31/12/2999 => ghi sai lên chip (nhật ký kiểm thử #81)
+        if (issued.isAfter(LocalDate.now())) throw new IllegalArgumentException("Ngày cấp thẻ không được ở tương lai");
+        if (issued.isBefore(LocalDate.now().minusYears(1))) throw new IllegalArgumentException("Ngày cấp thẻ không được quá 1 năm trước");
+        LocalDate hanToiDa = contract.getEndDate() != null ? contract.getEndDate() : issued.plusYears(5);
+        if (expiry.isAfter(hanToiDa)) {
+            throw new IllegalArgumentException("Hạn thẻ không được sau " + (contract.getEndDate() != null
+                    ? "ngày kết thúc hợp đồng " + hanToiDa.format(CARD_DATE) : "5 năm kể từ ngày cấp"));
+        }
 
         // 3. Đổi chủ phòng: thu hồi thẻ cũ của phòng, ghi nhận chủ cũ để app dọn cache sau 30 ngày
         Long previousOwner = null;
@@ -281,12 +299,15 @@ public class SmartCardService {
         SmartCard c = owned(id);
         requireUsable(c);
         requireTenantPin(c, req == null ? null : req.getPin()); // người thuê phải nhập PIN (chip kiểm)
-        if (blankToNull(req.getHolderName()) != null) c.setHolderName(req.getHolderName().trim());
-        if (req.getDateOfBirth() != null) c.setDateOfBirth(req.getDateOfBirth());
-        if (req.getExpiryDate() != null) {
-            if (req.getExpiryDate().isBefore(c.getIssuedDate())) throw new IllegalArgumentException("Hạn sử dụng phải sau ngày đăng ký");
-            c.setExpiryDate(req.getExpiryDate());
-        }
+        // Trước đây: tên rỗng bị bỏ qua mà vẫn báo thành công; tên "<b>x</b>", ngày sinh 2030, hạn thẻ năm 2100 được ghi lên chip
+        String ten = req.getHolderName() == null ? c.getHolderName() : req.getHolderName().trim().replaceAll("\\s+", " ");
+        LocalDate ns = req.getDateOfBirth() != null ? req.getDateOfBirth() : c.getDateOfBirth();
+        LocalDate han = req.getExpiryDate() != null ? req.getExpiryDate() : c.getExpiryDate();
+        kiemThongTinThe(ten, ns, c.getIssuedDate(), han);
+        if (req.getExpiryDate() != null && han.isBefore(LocalDate.now())) throw new IllegalArgumentException("Hạn sử dụng không được ở quá khứ");
+        c.setHolderName(ten);
+        c.setDateOfBirth(ns);
+        c.setExpiryDate(han);
         c.setRoomNumber(c.getRoom().getRoomNumber());
         writeInfoToChip(c.getCardUid(), infoOf(c));
         c.setInfoVersion(nz(c.getInfoVersion()) + 1);
@@ -302,6 +323,20 @@ public class SmartCardService {
         c.setChipPhotoHash(writeImageToChip(c.getCardUid(), storage.compressForCard(image)));
         storePhoto(c, image);
         return SmartCardMapper.toDetailAn(c);
+    }
+
+    /** Dữ liệu ghi lên chip: họ tên chỉ chữ (≤100), 15–100 tuổi, ngày cấp không ở tương lai, hạn trong 10 năm. */
+    static void kiemThongTinThe(String ten, LocalDate ns, LocalDate cap, LocalDate han) {
+        if (ten == null || ten.isBlank()) throw new IllegalArgumentException("Thiếu họ tên chủ thẻ");
+        if (ten.length() > 100 || !ten.matches(com.example.QLPT.Config.GioiHan.MAU_HO_TEN))
+            throw new IllegalArgumentException("Họ tên chủ thẻ chỉ gồm chữ cái và khoảng trắng (tối đa 100 ký tự)");
+        if (ns != null && !new com.example.QLPT.Config.NgaySinh.KiemTra().isValid(ns, null))
+            throw new IllegalArgumentException("Ngày sinh không hợp lệ: người thuê phải từ 15 đến 100 tuổi");
+        if (cap != null && cap.isAfter(LocalDate.now())) throw new IllegalArgumentException("Ngày cấp thẻ không được ở tương lai");
+        if (cap != null && han != null) {
+            if (!han.isAfter(cap)) throw new IllegalArgumentException("Hạn sử dụng phải sau ngày đăng ký");
+            if (han.isAfter(cap.plusYears(10))) throw new IllegalArgumentException("Hạn sử dụng thẻ tối đa 10 năm kể từ ngày cấp");
+        }
     }
 
     // ============================ ĐỒNG BỘ HỒ SƠ NGƯỜI THUÊ -> CHIP ============================
@@ -426,7 +461,20 @@ public class SmartCardService {
     /** Đặt lại PIN – bước 1: server gửi mã 6 số về app người thuê. */
     @Transactional(readOnly = true)
     public java.util.Map<String, Object> requestPinReset(Long id) {
-        return pinService.requestAdminReset(owned(id));
+        SmartCard c = owned(id);
+        chuaKhoaDeDatLaiPin(c);
+        return pinService.requestAdminReset(c);
+    }
+
+    /**
+     * Nhập sai PIN hết lượt ở máy quẹt => máy quẹt tự KHÓA thẻ (server + chip). Chip đang khóa từ chối lệnh đặt PIN:
+     * trước đây người thuê đọc mã, chủ trọ nhập xong mới hỏng với "Lệnh quản trị thẻ bị từ chối" và mã bị tiêu mất.
+     */
+    private static void chuaKhoaDeDatLaiPin(SmartCard c) {
+        if (c.getStatus() == Enum.CardStatus.LOCKED) {
+            throw new IllegalArgumentException("Thẻ đang bị khóa (có thể do nhập sai PIN quá 5 lần ở máy quẹt). "
+                    + "Bấm \"Mở khóa\" thẻ trước – mở khóa cũng gỡ khóa PIN trên chip – rồi mới đặt lại PIN nếu người thuê quên PIN");
+        }
     }
 
     /** Đặt lại PIN – bước 2: nhập mã người thuê đọc => PIN ngẫu nhiên mới ghi xuống chip, trả về 1 lần. */
@@ -434,6 +482,7 @@ public class SmartCardService {
     public java.util.Map<String, Object> confirmPinReset(Long id, SmartCardDTO.PinResetConfirm req) {
         SmartCard c = owned(id);
         requireUsable(c);
+        chuaKhoaDeDatLaiPin(c);
         placeInReader(c.getCardUid());
         String pin = pinService.confirmAdminReset(c, req == null ? null : req.getRequestId(), req == null ? null : req.getCode());
         return java.util.Map.of("newPin", pin, "message", "Đã đặt lại PIN. Đưa PIN mới cho người thuê và nhắc họ đổi sang PIN riêng");

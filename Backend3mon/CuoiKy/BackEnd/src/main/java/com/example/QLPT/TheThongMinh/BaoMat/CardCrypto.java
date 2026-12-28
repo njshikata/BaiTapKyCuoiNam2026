@@ -128,7 +128,7 @@ public class CardCrypto {
     }
 
     public static byte[] amountBytes(int amount) {
-        if (amount <= 0 || amount > MAX_AMOUNT) throw new IllegalArgumentException("Số tiền phải trong khoảng 1 - 30.000");
+        if (amount <= 0 || amount > MAX_AMOUNT) throw new IllegalArgumentException("Số tiền phải từ 1.000đ đến 30.000.000đ (tính theo nghìn đồng: 1 – 30.000)");
         return new byte[]{(byte) (amount >> 8), (byte) amount};
     }
 

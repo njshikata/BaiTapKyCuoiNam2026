@@ -19,7 +19,12 @@ namespace QuanTriQLPT.Pages
         {
             var cuon = new Panel { Dock = DockStyle.Fill, AutoScroll = true, Padding = new Padding(20, 16, 20, 16) };
 
-            var kTk = new KhungNoiDung("Tài khoản & phiên làm việc") { Dock = DockStyle.Top, Height = 150 };
+            var kTk = new KhungNoiDung("Tài khoản & phiên làm việc") { Dock = DockStyle.Top, Height = 196 };
+            var doiMk = Theme.Nut("Đổi mật khẩu…", Theme.Chinh);
+            doiMk.Click += (_, _) => DoiMatKhau();
+            var hangNut = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 44 };
+            hangNut.Controls.Add(doiMk);
+            kTk.Than.Controls.Add(hangNut);
             kTk.Than.Controls.Add(new Label
             {
                 Dock = DockStyle.Fill, ForeColor = Theme.Chu,
@@ -47,7 +52,7 @@ namespace QuanTriQLPT.Pages
                 Text =
                     "•  Đăng nhập: captcha số dùng 1 lần (hạn 2 phút) · khóa 15 phút sau 5 lần sai · giới hạn tần suất theo IP.\r\n" +
                     "•  Mỗi request: bắt tay RSA-2048 (mã hóa thời điểm, chống phát lại ±60 giây) + JWT; JWT chỉ giữ trong RAM của ứng dụng.\r\n" +
-                    "•  Tài khoản bị khóa / chấm dứt hợp đồng => mất phiên ngay lập tức (server trả 401 + X-Account-Locked).\r\n" +
+                    "•  Tài khoản bị khóa / chấm dứt hợp đồng / đổi mật khẩu => mọi phiên cũ mất hiệu lực ngay (JWT mang dấu vân tay mật khẩu).\r\n" +
                     "•  Dữ liệu nhạy cảm mã hóa AES-256-GCM: thông tin cá nhân, email (tất định để tìm kiếm), UID thẻ, khóa công khai thẻ,\r\n" +
                     "    PIN ban đầu, điều khoản / ghi chú hợp đồng, mã cửa, FCM token. Khóa ký số lưu dạng mã hóa.\r\n" +
                     "•  Toàn vẹn: chữ ký số RSA-2048 trên từng dòng dữ liệu quan trọng + mã băm SHA-256 hợp đồng; sửa trực tiếp CSDL bị phát hiện.\r\n" +
@@ -63,6 +68,33 @@ namespace QuanTriQLPT.Pages
             cuon.Controls.Add(new Panel { Dock = DockStyle.Top, Height = 12 });
             cuon.Controls.Add(kTk);
             Controls.Add(cuon);
+        }
+
+        /// <summary>
+        /// Chủ trọ tự đổi mật khẩu. Server kiểm mật khẩu hiện tại (sai 5 lần => khóa 15 phút), đăng xuất mọi máy khác
+        /// và trả token mới cho máy này. Đọc nguyên văn ô mật khẩu (không Trim) – khoảng trắng là một phần mật khẩu.
+        /// </summary>
+        private void DoiMatKhau()
+        {
+            using var h = new HopThoai("Đổi mật khẩu", 540, "Xác nhận")
+                .Chu("cu", "Mật khẩu hiện tại", "", true, 72, true)
+                .Chu("moi", "Mật khẩu mới", "", true, 72, true)
+                .Chu("lai", "Nhập lại mật khẩu mới", "", true, 72, true)
+                .GhiChu("6–72 ký tự, khác mật khẩu hiện tại. Đổi xong, các máy khác đang đăng nhập tài khoản này sẽ bị đăng xuất.");
+            string Tho(string k) => ((TextBox)h.O(k)).Text;
+            h.KiemTra = () =>
+                Tho("moi").Length < 6 ? "Mật khẩu mới tối thiểu 6 ký tự"
+                : Tho("moi") != Tho("moi").Trim() ? "Mật khẩu mới không được bắt đầu / kết thúc bằng khoảng trắng"
+                : Tho("moi") == Tho("cu") ? "Mật khẩu mới phải khác mật khẩu hiện tại"
+                : Tho("lai") != Tho("moi") ? "Mật khẩu nhập lại không khớp"
+                : null;
+            h.KhiLuu = async () =>
+            {
+                var kq = await ApiClient.PutAsync("/api/landlady/doi-mat-khau", new { matKhauCu = Tho("cu"), matKhauMoi = Tho("moi") });
+                ApiClient.DoiToken(kq.S("token"));
+            };
+            if (h.ShowDialog(FindForm()) == DialogResult.OK)
+                HopThoai.ThongBao(FindForm(), "Đã đổi mật khẩu. Các máy khác đang đăng nhập tài khoản này đã bị đăng xuất.", "Bảo mật");
         }
 
         protected override async Task NapAsync(CancellationToken ct)

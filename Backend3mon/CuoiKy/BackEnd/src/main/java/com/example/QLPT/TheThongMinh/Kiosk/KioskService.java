@@ -30,7 +30,9 @@ public class KioskService {
     private final CardWalletService walletService;
     private final com.example.QLPT.TheThongMinh.TuBuuKien.ParcelLockerService lockerService;
 
-    private final AtomicLong tapSeq = new AtomicLong(0);
+    // Bắt đầu từ thời điểm khởi động (không phải 0) để mã lượt quẹt luôn tăng qua các lần khởi động lại server:
+    // trạm đang mở vẫn nhớ mã cũ, nếu đếm lại từ 1 thì các lượt quẹt mới bị coi là "đã xem".
+    private final AtomicLong tapSeq = new AtomicLong(System.currentTimeMillis());
     private volatile long latestTapId = 0;
     private volatile String latestTapUid = null;
     private volatile long latestTapAt = 0;
@@ -81,6 +83,16 @@ public class KioskService {
         return buildScanInfo(uid);
     }
 
+    /** Thẻ yêu cầu phải là thẻ đang cắm trên đầu đọc của trạm (không thao tác theo UID gõ tay từ xa). */
+    public void requireInReader(String cardUid) {
+        if (cardUid == null || cardUid.isBlank()) throw new IllegalArgumentException("Thiếu mã thẻ");
+        JsonNode status = bridge.status();
+        String uid = status.path("cardUid").asText("").trim();
+        if (!status.path("cardPresent").asBoolean(true) || !uid.equalsIgnoreCase(cardUid.trim())) {
+            throw new IllegalArgumentException("Thẻ không còn trên đầu đọc – vui lòng quẹt lại");
+        }
+    }
+
     /** Bước 2A: Nhập PIN -> giải mã AES toàn bộ thông tin, ảnh và số dư từ chip. */
     @Transactional(readOnly = true)
     public KioskDTO.ReadChipResponse readChip(KioskDTO.ReadChipRequest req) {
@@ -125,8 +137,8 @@ public class KioskService {
     @Transactional(readOnly = true)
     public CardGatewayDTO.WalletOtpResponse requestWalletOtp(KioskDTO.WalletOtpRequest req) {
         if (req == null) throw new IllegalArgumentException("Thiếu dữ liệu yêu cầu");
+        String type = chiThanhToan(req.getType());
         SmartCard card = requireCard(req.getCardUid());
-        String type = (req.getType() == null || req.getType().isBlank()) ? "DEBIT" : req.getType();
         String source = (req.getDeviceId() == null || req.getDeviceId().isBlank())
                 ? "Trạm dịch vụ Kiosk"
                 : "Trạm Kiosk (" + req.getDeviceId().trim() + ")";
@@ -136,13 +148,24 @@ public class KioskService {
     /** Bước 2D: Xác nhận OTP + PIN -> thực thi giao dịch trên chip & đối soát biên lai MAC. */
     public CardGatewayDTO.WalletReceiptResponse executeWallet(KioskDTO.WalletExecuteRequest req) {
         if (req == null) throw new IllegalArgumentException("Thiếu dữ liệu yêu cầu");
+        String type = chiThanhToan(req.getType());
         SmartCard card = requireCard(req.getCardUid());
-        String type = (req.getType() == null || req.getType().isBlank()) ? "DEBIT" : req.getType();
         String desc = (req.getDescription() == null || req.getDescription().isBlank())
                 ? "Giao dịch tại trạm Kiosk"
                 : req.getDescription();
         return walletService.executeViaBridge(
                 card, type, req.getAmount(), req.getRequestId(), req.getOtp(), req.getPin(), desc, "KIOSK-TERMINAL");
+    }
+
+    /**
+     * Trạm kiosk là endpoint công khai: chỉ cho THANH TOÁN. Nạp tiền (CREDIT) chỉ cần OTP gửi về chính điện thoại
+     * người thuê và không cần PIN, nên trước đây người thuê tự nạp tiền ảo vào thẻ mình (30.000đ mỗi lần) mà không ai thu tiền.
+     * Giống máy quét C#: nạp tiền chỉ làm ở bên chủ trọ.
+     */
+    private static String chiThanhToan(String type) {
+        String t = (type == null || type.isBlank()) ? "DEBIT" : type.trim().toUpperCase();
+        if ("CREDIT".equals(t)) throw new IllegalArgumentException("Nạp tiền vào thẻ chỉ làm ở bên chủ trọ, trạm kiosk không nạp");
+        return t;
     }
 
     private KioskDTO.ScanResponse buildScanInfo(String uid) {
@@ -160,8 +183,10 @@ public class KioskService {
         String denyReason = gatewayService.denyReason(card);
         return KioskDTO.ScanResponse.builder()
                 .cardUid(card.getCardUid())
-                .holderName(card.getHolderName())
-                .roomNumber(card.getRoomNumber())
+                // CHƯA nhập PIN: không lộ chủ thẻ / phòng (nhặt được thẻ chạm vào trạm là biết của ai, ở đâu).
+                // Giống máy quẹt: họ tên, phòng… chỉ hiện sau khi chip xác nhận PIN (readChip).
+                .holderName(null)
+                .roomNumber(null)
                 .status(card.getStatus().name())
                 .usable(denyReason == null)
                 .denyReason(denyReason)

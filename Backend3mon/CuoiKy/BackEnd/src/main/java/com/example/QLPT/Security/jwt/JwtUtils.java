@@ -27,13 +27,44 @@ public class JwtUtils {
 
     // Tạo token từ thông tin User
     public String generateJwtToken(Authentication authentication) {
-        UserDetails userPrincipal = (UserDetails) authentication.getPrincipal();
+        return generateJwtToken((UserDetails) authentication.getPrincipal());
+    }
+
+    public String generateJwtToken(UserDetails userPrincipal) {
         return Jwts.builder()
                 .subject(userPrincipal.getUsername()) // Đổi từ setSubject thành subject
+                .claim(CLAIM_MAT_KHAU, dauVanTay(userPrincipal.getPassword()))
                 .issuedAt(new Date())                 // Đổi từ setIssuedAt thành issuedAt
                 .expiration(new Date((new Date()).getTime() + jwtExpirationMs)) // Đổi từ setExpiration
                 .signWith(key())                      // Không cần truyền thêm thuật toán HS256 nữa
                 .compact();
+    }
+
+    /** Claim "dấu vân tay" của mật khẩu lúc phát token. */
+    public static final String CLAIM_MAT_KHAU = "pv";
+
+    /**
+     * HMAC(khóa JWT, hash BCrypt hiện tại) – 16 ký tự. Đổi mật khẩu (người thuê tự đổi / chủ trọ đặt lại) => hash đổi
+     * => mọi token phát trước đó KHÔNG còn khớp => bị từ chối ngay, không chờ hết hạn 24h. Không cần thêm cột DB
+     * (bảng users có chữ ký số), và không lộ gì về mật khẩu (HMAC của hash, có khóa bí mật).
+     */
+    public String dauVanTay(String passwordHash) {
+        try {
+            javax.crypto.Mac mac = javax.crypto.Mac.getInstance("HmacSHA256");
+            mac.init(key());
+            byte[] d = mac.doFinal((passwordHash == null ? "" : passwordHash).getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            return java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(d).substring(0, 16);
+        } catch (java.security.GeneralSecurityException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** Token còn ứng với mật khẩu hiện tại? (token cũ không có claim => coi như không khớp, phải đăng nhập lại). */
+    public boolean khopMatKhau(String token, String passwordHash) {
+        Object pv = Jwts.parser().verifyWith(key()).build().parseSignedClaims(token).getPayload().get(CLAIM_MAT_KHAU);
+        return pv instanceof String s && java.security.MessageDigest.isEqual(
+                s.getBytes(java.nio.charset.StandardCharsets.US_ASCII),
+                dauVanTay(passwordHash).getBytes(java.nio.charset.StandardCharsets.US_ASCII));
     }
 
     // Lấy email từ token

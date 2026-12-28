@@ -19,6 +19,7 @@ namespace MayQuetThe
         private static void Main()
         {
             ApplicationConfiguration.Initialize();
+            MayQuetThe.Forms.KhongMnemonic.BatDau(); // "&" trong chữ hiển thị đúng
 
             string path = Path.Combine(AppContext.BaseDirectory, "mayquet.json");
             if (!File.Exists(path))

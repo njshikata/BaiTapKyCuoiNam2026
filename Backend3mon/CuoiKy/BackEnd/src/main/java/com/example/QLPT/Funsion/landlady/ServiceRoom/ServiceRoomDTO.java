@@ -2,6 +2,7 @@ package com.example.QLPT.Funsion.landlady.ServiceRoom;
 
 import jakarta.validation.constraints.*;
 import lombok.*;
+import com.example.QLPT.Config.GioiHan;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
@@ -21,7 +22,7 @@ public class ServiceRoomDTO {
         private String name;
         @NotBlank @Size(max = 255)
         private String unit;
-        @NotNull @PositiveOrZero
+        @NotNull @PositiveOrZero @DecimalMax(GioiHan.TIEN_TOI_DA) @Digits(integer = GioiHan.TIEN_CHU_SO, fraction = 0, message = "phải là số đồng chẵn, tối đa 1 tỷ")
         private BigDecimal defaultPrice;
     }
 
@@ -64,7 +65,7 @@ public class ServiceRoomDTO {
     public static class AssignRequest {
         @NotNull @Positive
         private Long serviceId;
-        @PositiveOrZero
+        @PositiveOrZero @DecimalMax(GioiHan.TIEN_TOI_DA) @Digits(integer = GioiHan.TIEN_CHU_SO, fraction = 0, message = "phải là số đồng chẵn, tối đa 1 tỷ")
         private BigDecimal customPrice;
     }
 
@@ -74,19 +75,19 @@ public class ServiceRoomDTO {
         private String billingCycle;
         private LocalDate readingDate;
         private LocalDate dueDate;
-        @PositiveOrZero
+        @Positive @DecimalMax(GioiHan.TIEN_TOI_DA) @Digits(integer = GioiHan.TIEN_CHU_SO, fraction = 0, message = "phải là số đồng chẵn, tối đa 1 tỷ")
         private BigDecimal newRoomPrice;
-        @PositiveOrZero
+        @PositiveOrZero @DecimalMax(GioiHan.GIA_DIEN_TOI_DA) @Digits(integer = 6, fraction = 0, message = "phải là số đồng chẵn")
         private BigDecimal newElecPrice;
-        @PositiveOrZero
+        @PositiveOrZero @DecimalMax(GioiHan.GIA_NUOC_TOI_DA) @Digits(integer = 7, fraction = 0, message = "phải là số đồng chẵn")
         private BigDecimal newWaterPrice;
-        @NotNull @PositiveOrZero
+        @NotNull @PositiveOrZero @Max(GioiHan.CHI_SO_TOI_DA)
         private Integer oldElectricity;
-        @NotNull @PositiveOrZero
+        @NotNull @PositiveOrZero @Max(GioiHan.CHI_SO_TOI_DA)
         private Integer newElectricity;
-        @NotNull @PositiveOrZero
+        @NotNull @PositiveOrZero @Max(GioiHan.CHI_SO_TOI_DA)
         private Integer oldWater;
-        @NotNull @PositiveOrZero
+        @NotNull @PositiveOrZero @Max(GioiHan.CHI_SO_TOI_DA)
         private Integer newWater;
         private Boolean isMeterReset;
     }

@@ -36,7 +36,7 @@ namespace QuanTriQLPT.Pages
             var csv = Theme.Nut("Xuất CSV");
             var thanh = Theme.ThanhCongCu(kyMoi, Theme.Nhan("Lọc:", null, Theme.ChuPhu), _loc, _tim, csv, _dem);
 
-            _bang.Chu("code", "Số HĐ", 70).Chu("tenant", "Người thuê", 95).Chu("phone", "Điện thoại", 60).Chu("room", "Phòng", 45)
+            _bang.Chu("code", "Số HĐ", 80).Chu("tenant", "Người thuê", 95).Chu("phone", "Điện thoại", 60).Chu("room", "Phòng", 45)
                 .Chu("prop", "Khu trọ", 70).Ngay("start", "Bắt đầu", 55).Ngay("end", "Kết thúc", 55).So("days", "Còn (ngày)", 45)
                 .Tien("rent", "Giá thuê", 60).Tien("debt", "Công nợ", 55).Chu("status", "Trạng thái", 70, true);
 
@@ -191,7 +191,7 @@ namespace QuanTriQLPT.Pages
             Dong(g2, "CCCD", d.S("tenantIdentity"));
             Dong(g2, "Tài khoản", s.S("tenantStatus") == "BLOCKED" ? "Đang bị khóa" : "Hoạt động", s.S("tenantStatus") == "BLOCKED" ? Theme.Loi : Theme.Thanh);
             var g3 = Nhom("Thẻ · tủ đồ · người ở ghép");
-            foreach (var c in d.A("cards").Items()) Dong(g3, "Thẻ " + c.S("maskedUid"), TenTrangThaiThe(c.S("status")) + (c.LN("lastKnownBalance") is long bl ? " · số dư " + Fmt.Tien(bl) : ""));
+            foreach (var c in d.A("cards").Items()) Dong(g3, "Thẻ " + c.S("maskedUid"), TenTrangThaiThe(c.S("status")) + (c.LN("lastKnownBalance") is long bl ? " · số dư " + Fmt.Tien(bl * 1000) : ""));
             if (d.A("cards").Count == 0) Dong(g3, "Thẻ", "Chưa cấp thẻ");
             Dong(g3, "Tủ bưu kiện", string.Join(", ", d.A("lockers").Items().Select(x => x.ToString())));
             Dong(g3, "Người ở ghép", string.Join(", ", d.A("roommates").Items().Select(r => r.S("fullName") + (r.S("status") == "MOVED_OUT" ? " (đã đi)" : ""))));
@@ -247,7 +247,7 @@ namespace QuanTriQLPT.Pages
                 .GhiChu("Hết hạn hiện tại: " + (s.S("endDate") == "" ? "không thời hạn" : Fmt.Ngay(s.S("endDate"))) + ". Thẻ thông minh của phòng được gia hạn theo.")
                 .Chon("thang", "Gia hạn thêm", new[] { ("3", "3 tháng"), ("6", "6 tháng"), ("12", "12 tháng"), ("24", "24 tháng"), ("0", "Tự chọn ngày") }, "12")
                 .Ngay("ngay", "Ngày kết thúc mới", goc.AddMonths(12))
-                .So("gia", "Giá thuê mới", s.D("monthlyRent"), true, 0, 1_000_000_000, "đ")
+                .So("gia", "Giá thuê mới", s.D("monthlyRent"), true, 1, 1_000_000_000, "đ")
                 .Chu("lydo", "Ghi chú", "", false, 300);
             ((ComboBox)h.O("thang")).SelectedIndexChanged += (o, _) =>
             {
@@ -264,7 +264,7 @@ namespace QuanTriQLPT.Pages
             if (_chiTiet == null) return;
             var d = _chiTiet; var s = d["summary"];
             var h = new HopThoai("Sửa hợp đồng " + s.S("contractCode"), 680)
-                .So("gia", "Giá thuê", s.D("monthlyRent"), true, 0, 1_000_000_000, "đ")
+                .So("gia", "Giá thuê", s.D("monthlyRent"), true, 1, 1_000_000_000, "đ")
                 .So("coc", "Tiền cọc", s.D("depositAmount"), true, 0, 1_000_000_000, "đ")
                 .So("ngay", "Ngày đóng tiền", d["paymentDay"] == null ? null : d.D("paymentDay"), false, 1, 28)
                 .So("nguoi", "Số người tối đa", d["maxOccupants"] == null ? null : d.D("maxOccupants"), false, 1, 20)
@@ -330,7 +330,7 @@ namespace QuanTriQLPT.Pages
                 .Chon("nguoi", "Người thuê", nguoi.Select(t => (t.S("id"), t.S("label") + "  ·  " + t.S("sub"))))
                 .Ngay("bd", "Ngày bắt đầu", DateTime.Today)
                 .Chon("han", "Thời hạn", new[] { ("6", "6 tháng"), ("12", "12 tháng"), ("24", "24 tháng"), ("0", "Không thời hạn") }, "12")
-                .So("gia", "Giá thuê", null, true, 0, 1_000_000_000, "đ")
+                .So("gia", "Giá thuê", null, true, 1, 1_000_000_000, "đ")
                 .So("coc", "Tiền cọc", null, true, 0, 1_000_000_000, "đ")
                 .Tick("dacoc", "Tiền cọc", true, "Đã nhận tiền cọc")
                 .So("ngay", "Ngày đóng tiền", 5, false, 1, 28)

@@ -9,8 +9,8 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:qlpt_frontend/Source/api/API_total.dart';
 import 'package:qlpt_frontend/Source/api/User/Total/UserAPI.dart';
 import 'package:qlpt_frontend/Source/api/User/Total/UserDTO.dart';
-import 'package:qlpt_frontend/Source/api/User/Pay/PayAPI.dart';
-import 'package:qlpt_frontend/Source/api/User/Pay/PayDTO.dart';
+import 'package:qlpt_frontend/Source/api/User/pay/PayApi.dart';
+import 'package:qlpt_frontend/Source/api/User/pay/PayDTO.dart';
 import 'package:qlpt_frontend/Source/scr/HomePage/User/UseInforScreen.dart';
 import 'package:qlpt_frontend/Source/scr/HomePage/User/Card/MyCardScreen.dart';
 import 'package:qlpt_frontend/Source/cache/AppNetworkImage.dart';
@@ -32,6 +32,8 @@ class _UserScreenState extends State<UserScreen> {
   MyRoomResponse? _myRoom;
   bool _isLoading = true;
   String _errorMessage = "";
+  // Người thuê mới đăng ký, chưa có hợp đồng: trước đây thấy màn lỗi đỏ + "Thử lại" như hệ thống hỏng
+  bool _chuaCoPhong = false;
 
   StreamSubscription<RemoteMessage>? _fcmSub;
   bool _isPaymentQrOpen = false;
@@ -97,6 +99,7 @@ class _UserScreenState extends State<UserScreen> {
     setState(() {
       _isLoading = _myRoom == null; // Đã có dữ liệu cũ thì giữ nguyên trên màn hình, khỏi vòng xoay
       _errorMessage = "";
+      _chuaCoPhong = false;
     });
     try {
       var room = await UserAPI.getMyRoomInfo();
@@ -108,13 +111,22 @@ class _UserScreenState extends State<UserScreen> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _errorMessage = e.toString().replaceAll("Exception: ", "");
+        final m = e.toString().replaceAll("Exception: ", "").trim();
+        _chuaCoPhong = m.contains("không có hợp đồng thuê phòng");
+        _errorMessage = _chuaCoPhong ? "" : (m.isEmpty ? "Không tải được thông tin phòng, hãy thử lại" : m);
         _isLoading = false;
       });
     }
   }
 
   // ================= HÀM XEM ẢNH CÔNG TƠ =================
+  /// "2027-01-26" -> "26/01/2027" (ngày kiểu Việt Nam); giá trị lạ giữ nguyên.
+  static String _ngayVN(String? iso) {
+    final d = iso == null ? null : DateTime.tryParse(iso);
+    if (d == null) return iso ?? '---';
+    return '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+  }
+
   void _showMeterImageDialog(String imageUrl) async {
     String? token = await Security.getToken();
 
@@ -185,12 +197,11 @@ class _UserScreenState extends State<UserScreen> {
                                 const SizedBox(height: 10),
                                 const Text("Không thể tải ảnh công tơ", style: TextStyle(color: Colors.grey, fontWeight: FontWeight.bold)),
                                 const SizedBox(height: 4),
-                                Text(
-                                  fixedUrl,
-                                  style: const TextStyle(color: Colors.redAccent, fontSize: 11),
+                                // Trước đây in URL nội bộ (http://IP:8080/uploads/meters/…) ra màn hình người dùng
+                                const Text(
+                                  "Kiểm tra kết nối mạng rồi đóng và mở lại ảnh.",
+                                  style: TextStyle(color: Colors.grey, fontSize: 12),
                                   textAlign: TextAlign.center,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
                                 ),
                               ],
                             ),
@@ -340,6 +351,9 @@ class _UserScreenState extends State<UserScreen> {
 
   // ================= UI BOTTOM SHEET: LỊCH SỬ HÓA ĐƠN =================
   void _showInvoiceHistory() {
+    // Tạo Future MỘT lần: trước đây gọi API ngay trong builder -> mỗi lần bottom sheet dựng lại (MediaQuery/thanh trạng thái
+    // đổi…) lại tải lại danh sách, hóa đơn đang mở rộng tự thu gọn sau vài giây.
+    final hoaDon = UserAPI.getMyInvoices();
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -352,13 +366,19 @@ class _UserScreenState extends State<UserScreen> {
             borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
           ),
           child: FutureBuilder<List<MyInvoiceResponse>>(
-            future: UserAPI.getMyInvoices(),
+            future: hoaDon,
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting) {
                 return const Center(child: CircularProgressIndicator(color: Colors.green));
               }
               if (snapshot.hasError) {
-                return Center(child: Text("Lỗi: ${snapshot.error}", style: const TextStyle(color: Colors.red)));
+                return Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Text(snapshot.error.toString().replaceAll("Exception: ", ""),
+                        textAlign: TextAlign.center, style: const TextStyle(color: Colors.red)),
+                  ),
+                );
               }
 
               List<MyInvoiceResponse> invoices = snapshot.data ?? [];
@@ -380,26 +400,30 @@ class _UserScreenState extends State<UserScreen> {
                         itemBuilder: (ctx, index) {
                           var inv = invoices[index];
                           bool isPaid = inv.status == 'PAID';
+                          // Chưa đến hạn: cam (chờ thanh toán); quá hạn mới đỏ. Trước đây mọi hóa đơn chưa trả đều đỏ + cảnh báo.
+                          final han = inv.dueDate == null ? null : DateTime.tryParse(inv.dueDate!);
+                          final quaHan = !isPaid && han != null && han.isBefore(DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day));
+                          final MaterialColor mau = isPaid ? Colors.green : (quaHan ? Colors.red : Colors.orange);
 
                           return Card(
                             margin: const EdgeInsets.only(bottom: 16),
                             elevation: 0,
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(16),
-                              side: BorderSide(color: isPaid ? Colors.green.shade300 : Colors.red.shade300, width: 1.5),
+                              side: BorderSide(color: mau.shade300, width: 1.5),
                             ),
                             child: ExpansionTile(
-                              backgroundColor: isPaid ? Colors.green.shade50 : Colors.red.shade50,
-                              collapsedBackgroundColor: isPaid ? Colors.green.shade50 : Colors.red.shade50,
+                              backgroundColor: mau.shade50,
+                              collapsedBackgroundColor: mau.shade50,
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                               collapsedShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                               leading: CircleAvatar(
-                                backgroundColor: isPaid ? Colors.green : Colors.red,
-                                child: Icon(isPaid ? Icons.check : Icons.warning_amber, color: Colors.white),
+                                backgroundColor: mau,
+                                child: Icon(isPaid ? Icons.check : (quaHan ? Icons.warning_amber : Icons.schedule), color: Colors.white),
                               ),
                               title: Text("Kỳ ${inv.billingCycle}", style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 18)),
                               subtitle: Text(
-                                "Hạn nộp: ${inv.dueDate ?? '---'}\nTổng tiền: ${formatCurrency.format(inv.totalAmount)}",
+                                "Hạn nộp: ${_ngayVN(inv.dueDate)}\nTổng tiền: ${formatCurrency.format(inv.totalAmount)}",
                                 style: TextStyle(color: Colors.grey.shade800, fontWeight: FontWeight.bold),
                               ),
                               children: [
@@ -413,13 +437,25 @@ class _UserScreenState extends State<UserScreen> {
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
+                                      if (inv.roomAmount != null) ...[
+                                        Row(
+                                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                          children: [
+                                            const Text("🏠 Tiền phòng:"),
+                                            Text(formatCurrency.format(inv.roomAmount), style: const TextStyle(fontWeight: FontWeight.bold)),
+                                          ],
+                                        ),
+                                        const Divider(),
+                                      ],
                                       const Text("CHỈ SỐ TIÊU THỤ", style: TextStyle(fontWeight: FontWeight.bold, color: Colors.grey)),
                                       const SizedBox(height: 8),
                                       Row(
                                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                         children: [
                                           const Text("⚡ Điện:"),
-                                          Text("Cũ: ${inv.oldElectricity} - Mới: ${inv.newElectricity} = ${inv.electricUsage} kWh", style: const TextStyle(fontWeight: FontWeight.bold)),
+                                          // Expanded + xuống dòng: chỉ số 8 chữ số trên máy 360dp từng tràn (vạch vàng đen)
+                                          const SizedBox(width: 8),
+                                          Expanded(child: Text("Cũ: ${inv.oldElectricity} - Mới: ${inv.newElectricity} = ${inv.electricUsage} kWh", textAlign: TextAlign.right, style: const TextStyle(fontWeight: FontWeight.bold))),
                                         ],
                                       ),
                                       const SizedBox(height: 4),
@@ -435,7 +471,8 @@ class _UserScreenState extends State<UserScreen> {
                                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                         children: [
                                           const Text("💧 Nước:"),
-                                          Text("Cũ: ${inv.oldWater} - Mới: ${inv.newWater} = ${inv.waterUsage} Khối", style: const TextStyle(fontWeight: FontWeight.bold)),
+                                          const SizedBox(width: 8),
+                                          Expanded(child: Text("Cũ: ${inv.oldWater} - Mới: ${inv.newWater} = ${inv.waterUsage} Khối", textAlign: TextAlign.right, style: const TextStyle(fontWeight: FontWeight.bold))),
                                         ],
                                       ),
                                       const SizedBox(height: 4),
@@ -453,7 +490,8 @@ class _UserScreenState extends State<UserScreen> {
                                       ...inv.extraServices.map((srv) => Row(
                                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                         children: [
-                                          Text("🔹 ${srv.serviceName}:"),
+                                          Expanded(child: Text("🔹 ${srv.serviceName}:")), // tên dịch vụ dài (tới 255 ký tự) từng tràn
+                                          const SizedBox(width: 8),
                                           Text(formatCurrency.format(srv.appliedPrice), style: const TextStyle(fontWeight: FontWeight.bold)),
                                         ],
                                       )),
@@ -509,6 +547,14 @@ class _UserScreenState extends State<UserScreen> {
   Widget _buildHomeTab() {
     if (_isLoading) {
       return const Center(child: CircularProgressIndicator(color: Colors.green));
+    }
+
+    if (_chuaCoPhong) {
+      return EmptyState(
+        icon: Icons.meeting_room_outlined,
+        message: "Bạn chưa được xếp phòng.\nKhi chủ trọ lập hợp đồng cho bạn, thông tin phòng và hóa đơn sẽ hiện ở đây.",
+        action: TextButton.icon(onPressed: _fetchMyRoom, icon: const Icon(Icons.refresh), label: const Text("Tải lại")),
+      );
     }
 
     if (_errorMessage.isNotEmpty) {
@@ -582,8 +628,8 @@ class _UserScreenState extends State<UserScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text("Giá phòng gốc:", style: TextStyle(color: Colors.white, fontSize: 14)),
-                      Text(formatCurrency.format(_myRoom!.basePrice), style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+                      const Text("Giá thuê / tháng:", style: TextStyle(color: Colors.white, fontSize: 14)),
+                      Text(formatCurrency.format(_myRoom!.monthlyRent), style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
                     ],
                   )
                 ],
@@ -636,7 +682,11 @@ class _UserScreenState extends State<UserScreen> {
   @override
   Widget build(BuildContext context) {
     final wide = Responsive.isDesktop(context);
-    final body = Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1000), child: _tabBody()));
+    // Căn trên + cao hết màn hình: trước đây Center cho ràng buộc lỏng nên tab Phòng (SingleChildScrollView) co theo nội dung
+    // và trôi giữa màn hình (khoảng trống lớn phía trên trên tablet), kéo-để-làm-mới chỉ ăn ở vùng nội dung.
+    final body = Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1000, minHeight: double.infinity), child: _tabBody()));
     const dest = [
       (Icons.home_outlined, Icons.home, "Phòng"),
       (Icons.description_outlined, Icons.description, "Hợp đồng"),

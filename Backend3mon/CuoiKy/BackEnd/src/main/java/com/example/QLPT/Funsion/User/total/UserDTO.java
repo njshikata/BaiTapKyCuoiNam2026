@@ -15,6 +15,8 @@ public class UserDTO {
         private String roomNumber;
         private String propertyAddress;
         private BigDecimal basePrice;
+        /** Giá thuê theo hợp đồng đang ở (người thuê trả số này, có thể khác giá niêm yết của phòng). */
+        private BigDecimal monthlyRent;
     }
 
     // Lịch sử hóa đơn của khách
@@ -24,6 +26,8 @@ public class UserDTO {
         private String billingCycle;
         private LocalDate dueDate;
         private BigDecimal totalAmount;
+        /** Tiền phòng của kỳ (giá thuê hợp đồng lúc chốt số). */
+        private BigDecimal roomAmount;
         private String status; // UNPAID, PAID
         private String meterImageUrl; // Khách có thể xem ảnh bằng chứng
 

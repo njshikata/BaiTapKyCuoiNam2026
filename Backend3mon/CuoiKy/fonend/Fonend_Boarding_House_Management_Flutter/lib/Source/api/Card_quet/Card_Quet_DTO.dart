@@ -104,5 +104,5 @@ class KioskChipInfo {
 
   /// Tách chuỗi lưu trên chip (Họ tên | Ngày sinh | Ngày ĐK | Hạn SD | Phòng).
   List<String> get chipInfoParts =>
-      chipInfo.isEmpty ? const [] : chipInfo.split('|').map((e) => e.trim()).toList();
+      chipInfo.isEmpty ? const [] : chipInfo.split('|').map((e) => e.trim()).where((e) => e.isNotEmpty).toList(); // ô trống (VD chưa có tủ) không in thêm dấu "•"
 }

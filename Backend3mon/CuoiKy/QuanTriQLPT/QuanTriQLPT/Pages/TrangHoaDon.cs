@@ -91,7 +91,7 @@ namespace QuanTriQLPT.Pages
         {
             var ds = _ds.Where(r => _loc.SelectedIndex switch
             {
-                1 => !r.B("isPaidThisMonth") && r.S("tenantName") != "",
+                1 => !r.B("isPaidThisMonth") && r.S("tenantName") != "" && r.S("billingCycle") != "",
                 2 => r.B("isPaidThisMonth"),
                 _ => true
             }).ToList();
@@ -105,8 +105,11 @@ namespace QuanTriQLPT.Pages
             }, r => r.S("roomId"));
             _bang.Loc(_tim.Text);
             _dem.Text = _bang.SoDong + " phòng";
-            decimal tong = ds.Sum(r => r.D("totalAmount")), chua = ds.Where(r => !r.B("isPaidThisMonth")).Sum(r => r.D("totalAmount"));
-            _tong.Text = "Tổng kỳ: " + Fmt.Tien(tong) + " · chưa thu: " + Fmt.Tien(chua);
+            // Phòng chưa chốt số (billingCycle rỗng) chỉ có tiền TẠM TÍNH – không cộng vào "chưa thu"
+            var daChot = ds.Where(r => r.S("billingCycle") != "").ToList();
+            decimal tong = daChot.Sum(r => r.D("totalAmount")), chua = daChot.Where(r => !r.B("isPaidThisMonth")).Sum(r => r.D("totalAmount"));
+            int soChuaChot = ds.Count(r => r.S("billingCycle") == "" && r.S("tenantName") != "");
+            _tong.Text = "Tổng kỳ: " + Fmt.Tien(tong) + " · chưa thu: " + Fmt.Tien(chua) + (soChuaChot > 0 ? $" · {soChuaChot} phòng chưa chốt số" : "");
             BatNut();
         }
 
@@ -125,17 +128,18 @@ namespace QuanTriQLPT.Pages
             var h = new HopThoai($"Chốt điện nước – Phòng {r.S("roomNumber")} · {r.S("tenantName")}", 640, "Lập hóa đơn")
                 .Chu("ky", "Kỳ hóa đơn (MM-yyyy)", nay.ToString("MM-yyyy"), true, 7)
                 .Ngay("ngay", "Ngày chốt", nay)
-                .Ngay("han", "Hạn thanh toán", nay.AddDays(10))
-                .So("dcu", "Số điện cũ", r.D("lastElectricity"), true, 0, 9_999_999)
-                .So("dmoi", "Số điện mới", null, true, 0, 9_999_999)
-                .So("ncu", "Số nước cũ", r.D("lastWater"), true, 0, 9_999_999)
-                .So("nmoi", "Số nước mới", null, true, 0, 9_999_999)
+                .Ngay("han", "Hạn thanh toán", null, true)
+                .So("dcu", "Số điện cũ", r.D("lastElectricity"), true, 0, 99_999_999)
+                .So("dmoi", "Số điện mới", null, true, 0, 99_999_999)
+                .So("ncu", "Số nước cũ", r.D("lastWater"), true, 0, 99_999_999)
+                .So("nmoi", "Số nước mới", null, true, 0, 99_999_999)
                 .Tick("reset", "Công tơ", false, "Công tơ vừa thay / quay về 0")
                 .So("gd", "Đổi giá điện", null, false, 0, 100_000, "đ/kWh")
                 .So("gn", "Đổi giá nước", null, false, 0, 1_000_000, "đ/m³")
                 .So("gp", "Đổi giá phòng", null, false, 0, 1_000_000_000, "đ")
                 .Anh("anh", "Ảnh công tơ", true)
-                .GhiChu("Bỏ trống ô đổi giá để dùng giá hiện tại. Ảnh công tơ được lưu làm bằng chứng; người thuê nhận thông báo hóa đơn ngay.");
+                .GhiChu("Hạn thanh toán bỏ trống (không tick) = theo ngày đóng tiền ghi trong hợp đồng. Bỏ trống ô đổi giá để dùng giá hiện tại. " +
+                         "Ảnh công tơ được lưu làm bằng chứng; người thuê nhận thông báo hóa đơn ngay.");
             h.KiemTra = () =>
             {
                 if (!System.Text.RegularExpressions.Regex.IsMatch(h.Str("ky"), @"^(0[1-9]|1[0-2])-\d{4}$")) return "Kỳ hóa đơn phải có dạng MM-yyyy (VD " + nay.ToString("MM-yyyy") + ")";
