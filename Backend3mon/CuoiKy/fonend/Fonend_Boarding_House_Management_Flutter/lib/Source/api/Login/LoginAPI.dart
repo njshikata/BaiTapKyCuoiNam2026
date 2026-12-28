@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:firebase_messaging/firebase_messaging.dart'; // IMPORT THƯ VIỆN FCM
 import '../API_total.dart';
+import '../LoiHttp.dart';
 import 'LoginDTO.dart';
 import '../../security/Security.dart';
 
@@ -37,7 +38,7 @@ class LoginAPI {
         // DÙNG publicHeaders ĐỂ ĐÍNH KÈM CHỮ KÝ RSA CHỐNG SPAM
         headers: ApiTotal.publicHeaders,
         body: jsonEncode(requestBody.toJson()),
-      );
+      ).timeout(LoiHttp.hanCho); // trước đây không hạn chờ: server treo (cạn kết nối DB) thì nút xoay mãi
 
       if (response.statusCode == 200) {
         // HTTP 200 OK: Spring Boot cho phép đăng nhập
@@ -52,12 +53,12 @@ class LoginAPI {
         return "SUCCESS"; // Đăng nhập thành công
       } else {
         // HTTP 400 hoặc mã lỗi khác từ Spring Boot trả về
-        return utf8.decode(response.bodyBytes);
+        return LoiHttp.tuPhanHoi(response.statusCode, response.bodyBytes);
       }
     } catch (e) {
       // IN RA LỖI CHI TIẾT ĐỂ XEM NÓ LÀ GÌ (CORS, SocketException, v.v.)
       print("===== LỖI ĐĂNG NHẬP CHI TIẾT: $e =====");
-      return "Lỗi kết nối: $e";
+      return LoiHttp.mang(e);
     }
   }
 }
