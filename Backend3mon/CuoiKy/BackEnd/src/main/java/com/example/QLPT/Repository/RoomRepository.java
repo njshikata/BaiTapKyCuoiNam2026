@@ -27,6 +27,8 @@ public interface RoomRepository extends JpaRepository<Room, Long> {
     List<Room> findByStatus(Enum.RoomStatus status);
     @Query("select (count(r) > 0) from Room r where r.property.id = :propertyId and r.roomNumber = :roomNumber and r.deletedAt is null")
     boolean existsByPropertyIdAndRoomNumber(Long propertyId, String roomNumber);
+    /** Số phòng không phân biệt hoa/thường: "p101" và "P101" là cùng 1 phòng (nhật ký kiểm thử #80). */
+    boolean existsByPropertyIdAndRoomNumberIgnoreCase(Long propertyId, String roomNumber);
 
     @Query("select r from Room r where r.property.id in :propertyIds and r.deletedAt is null")
     List<Room> findByPropertyIds(@Param("propertyIds") Collection<Long> propertyIds);

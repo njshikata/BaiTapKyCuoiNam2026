@@ -9,4 +9,5 @@ import java.util.List;
 public interface PropertyRepository extends JpaRepository<Property, Long> {
     List<Property> findByLandlordId(Long landlordId); // Lấy danh sách tòa nhà của 1 chủ trọ
     List<Property> findByLandlordIdAndDeletedAtIsNull(Long landlordId);
+    boolean existsByLandlordIdAndNameIgnoreCaseAndDeletedAtIsNull(Long landlordId, String name);
 }

@@ -106,7 +106,7 @@ public class LandlordPropertyService {
         String so = request.getRoomNumber() == null ? "" : request.getRoomNumber().trim();
         if (so.isEmpty()) throw new IllegalArgumentException("Số phòng không được để trống");
         if (!so.equals(room.getRoomNumber())
-                && roomRepository.existsByPropertyIdAndRoomNumber(room.getProperty().getId(), so)) {
+                && roomRepository.existsByPropertyIdAndRoomNumberIgnoreCase(room.getProperty().getId(), so)) {
             throw new IllegalArgumentException("Phòng [" + so + "] đã tồn tại trong khu trọ này!");
         }
         room.setRoomNumber(so);

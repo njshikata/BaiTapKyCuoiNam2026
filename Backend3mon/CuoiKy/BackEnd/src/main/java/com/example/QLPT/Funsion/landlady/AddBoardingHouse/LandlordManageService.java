@@ -43,11 +43,15 @@ public class LandlordManageService {
     // =====================================
     public String createProperty(LandlordManageDTOs.CreatePropertyDTO dto) {
         User landlord = getCurrentLandlord();
+        String ten = dto.getName().trim().replaceAll("\\s+", " ");
+        if (propertyRepository.existsByLandlordIdAndNameIgnoreCaseAndDeletedAtIsNull(landlord.getId(), ten)) {
+            throw new IllegalArgumentException("Bạn đã có khu trọ tên \"" + ten + "\"");
+        }
 
         Property property = Property.builder()
                 .landlord(landlord)
-                .name(dto.getName())
-                .address(dto.getAddress())
+                .name(ten)
+                .address(dto.getAddress().trim())
                 .description(dto.getDescription())
                 .rules(dto.getRules())
                 .billingDay(dto.getBillingDay())
@@ -73,7 +77,7 @@ public class LandlordManageService {
             throw new RuntimeException("Bạn không có quyền thêm phòng vào khu trọ của người khác!");
         }
 
-        if (roomRepository.existsByPropertyIdAndRoomNumber(dto.getPropertyId(), dto.getRoomNumber())) {
+        if (roomRepository.existsByPropertyIdAndRoomNumberIgnoreCase(dto.getPropertyId(), dto.getRoomNumber())) {
             throw new RuntimeException("Lỗi: Số phòng [" + dto.getRoomNumber() + "] đã tồn tại trong khu trọ này!");
         }
 
@@ -131,7 +135,7 @@ public class LandlordManageService {
             for (int i = 1; i <= dto.getRoomsPerFloor(); i++) {
                 String roomNumber = String.format("%d%02d", floor, i);
 
-                if (roomRepository.existsByPropertyIdAndRoomNumber(dto.getPropertyId(), roomNumber)) {
+                if (roomRepository.existsByPropertyIdAndRoomNumberIgnoreCase(dto.getPropertyId(), roomNumber)) {
                     throw new RuntimeException("Lỗi: Phòng [" + roomNumber + "] đã tồn tại!");
                 }
 
@@ -173,7 +177,7 @@ public class LandlordManageService {
             if (dto.getRoomNumber().isEmpty()) throw new IllegalArgumentException("Số phòng không được để trống");
         }
         if (dto.getRoomNumber() != null && !dto.getRoomNumber().equals(room.getRoomNumber())) {
-            if (roomRepository.existsByPropertyIdAndRoomNumber(room.getProperty().getId(), dto.getRoomNumber())) {
+            if (roomRepository.existsByPropertyIdAndRoomNumberIgnoreCase(room.getProperty().getId(), dto.getRoomNumber())) {
                 throw new RuntimeException("Lỗi: Tên phòng [" + dto.getRoomNumber() + "] đã tồn tại!");
             }
             room.setRoomNumber(dto.getRoomNumber());
