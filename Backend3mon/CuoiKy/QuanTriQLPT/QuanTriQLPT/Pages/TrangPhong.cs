@@ -151,9 +151,9 @@ namespace QuanTriQLPT.Pages
                 .Chu("ten", "Tên khu trọ", "", true)
                 .Chu("dc", "Địa chỉ", "", true)
                 .So("chot", "Ngày chốt điện nước", 1, false, 1, 31)
-                .So("han", "Hạn thanh toán (ngày)", 10, false, 1, 31)
+                .So("han", "Ngày đóng tiền hằng tháng", 10, false, 1, 28)
                 .NhieuDong("mota", "Mô tả", "", 60, 2000)
-                .NhieuDong("noiquy", "Nội quy", "", 100, 4000);
+                .NhieuDong("noiquy", "Nội quy", "", 100, 2000);
             h.KhiLuu = () => ApiClient.PostAsync("/api/landlord/manage/properties", new
             {
                 name = h.Str("ten"), address = h.Str("dc"), billingDay = h.Int("chot"), paymentDeadlineDay = h.Int("han"),
@@ -167,9 +167,9 @@ namespace QuanTriQLPT.Pages
             if (_ds.Count == 0) { HopThoai.ThongBao(FindForm(), "Hãy thêm khu trọ trước."); return; }
             var h = new HopThoai("Thêm phòng", 560)
                 .Chon("khu", "Khu trọ", DsKhu(), KhuChon)
-                .Chu("so", "Số phòng", "", true, 50)
-                .So("gia", "Giá thuê", null, true, 0, 1_000_000_000, "đ")
-                .So("dt", "Diện tích", null, false, 0, 1000, "m²")
+                .Chu("so", "Số phòng", "", true, 20)
+                .So("gia", "Giá thuê", null, true, 1, 1_000_000_000, "đ")
+                .So("dt", "Diện tích", null, false, 1, 1000, "m²")
                 .So("nguoi", "Số người tối đa", 2, false, 1, 20)
                 .Chu("tien", "Tiện nghi", "", false, 500);
             h.KhiLuu = () => ApiClient.PostAsync("/api/landlord/manage/rooms", new
@@ -185,10 +185,10 @@ namespace QuanTriQLPT.Pages
             if (_ds.Count == 0) { HopThoai.ThongBao(FindForm(), "Hãy thêm khu trọ trước."); return; }
             var h = new HopThoai("Thêm nhiều phòng theo tầng", 560, "Tạo phòng")
                 .Chon("khu", "Khu trọ", DsKhu(), KhuChon)
-                .So("tang", "Số tầng", 3, true, 1, 100)
-                .So("moi", "Số phòng mỗi tầng", 5, true, 1, 99)
-                .So("gia", "Giá thuê", null, true, 0, 1_000_000_000, "đ")
-                .So("dt", "Diện tích", null, false, 0, 1000, "m²")
+                .So("tang", "Số tầng", 3, true, 1, 50)
+                .So("moi", "Số phòng mỗi tầng", 5, true, 1, 50)
+                .So("gia", "Giá thuê", null, true, 1, 1_000_000_000, "đ")
+                .So("dt", "Diện tích", null, false, 1, 1000, "m²")
                 .So("nguoi", "Số người tối đa", 2, false, 1, 20)
                 .Chu("tien", "Tiện nghi", "", false, 500)
                 .GhiChu("Phòng được đánh số tự động theo tầng (VD tầng 1: 101, 102…).");
@@ -207,10 +207,10 @@ namespace QuanTriQLPT.Pages
             var tts = new List<(string, string)> { ("AVAILABLE", "Trống"), ("MAINTENANCE", "Bảo trì") };
             if (p.S("status") == "RENTED") tts = new() { ("RENTED", "Đang thuê (đổi qua Trả phòng)") };
             var h = new HopThoai("Sửa phòng " + p.S("roomNumber"), 560)
-                .Chu("so", "Số phòng", p.S("roomNumber"), true, 50)
-                .So("gia", "Giá thuê", p.D("basePrice"), true, 0, 1_000_000_000, "đ")
+                .Chu("so", "Số phòng", p.S("roomNumber"), true, 20)
+                .So("gia", "Giá thuê", p.D("basePrice"), true, 1, 1_000_000_000, "đ")
                 .Chon("tt", "Trạng thái", tts, p.S("status"))
-                .So("dt", "Diện tích", null, false, 0, 1000, "m²")
+                .So("dt", "Diện tích", null, false, 1, 1000, "m²")
                 .So("nguoi", "Số người tối đa", null, false, 1, 20)
                 .Chu("tien", "Tiện nghi", "", false, 500)
                 .GhiChu("Bỏ trống diện tích / số người / tiện nghi để giữ nguyên.");

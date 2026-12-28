@@ -23,7 +23,9 @@ public class LandlordManageDTOs {
         private String rules;
         @NotNull @Min(1) @Max(31)
         private Integer billingDay;
-        @NotNull @Min(1) @Max(31)
+        // Hợp đồng và cách tính hạn hóa đơn chỉ hỗ trợ ngày 1..28 (tháng nào cũng có): trước đây cho 29..31 thì hợp đồng
+        // ghi "ngày 30 hằng tháng" còn hóa đơn lặng lẽ lấy hạn = ngày chốt + 10 (nhật ký kiểm thử #76)
+        @NotNull @Min(1) @Max(value = 28, message = "Ngày đóng tiền hằng tháng chỉ từ 1 đến 28")
         private Integer paymentDeadlineDay;
     }
 

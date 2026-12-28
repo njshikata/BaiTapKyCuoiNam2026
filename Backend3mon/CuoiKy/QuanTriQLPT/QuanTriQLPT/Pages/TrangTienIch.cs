@@ -141,7 +141,7 @@ namespace QuanTriQLPT.Pages
             if (khu.Count == 0) { HopThoai.ThongBao(FindForm(), "Chưa có khu trọ."); return; }
             var h = new HopThoai("Thêm tủ bưu kiện", 560)
                 .Chon("khu", "Khu trọ", khu.Select(k => (k.S("propertyId"), k.S("propertyName"))), khu[0].S("propertyId"))
-                .Chu("so", "Số tủ (VD A01)", "", true, 20)
+                .Chu("so", "Số tủ (VD A01)", "", true, 10)
                 .Chon("nguoi", "Giao cho", new[] { ("", "(để trống, giao sau)") }.Concat(khu.SelectMany(k => k.A("tenants").Items()
                     .Select(t => (t.S("tenantId"), t.S("fullName") + " · P." + t.S("roomNumber") + " · " + k.S("propertyName"))))), "", false);
             h.KhiLuu = () => ApiClient.PostAsync("/api/landlady/lockers", new
