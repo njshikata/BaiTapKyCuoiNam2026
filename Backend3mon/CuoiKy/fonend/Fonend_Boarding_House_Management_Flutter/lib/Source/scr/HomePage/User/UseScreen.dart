@@ -32,6 +32,8 @@ class _UserScreenState extends State<UserScreen> {
   MyRoomResponse? _myRoom;
   bool _isLoading = true;
   String _errorMessage = "";
+  // Người thuê mới đăng ký, chưa có hợp đồng: trước đây thấy màn lỗi đỏ + "Thử lại" như hệ thống hỏng
+  bool _chuaCoPhong = false;
 
   StreamSubscription<RemoteMessage>? _fcmSub;
   bool _isPaymentQrOpen = false;
@@ -97,6 +99,7 @@ class _UserScreenState extends State<UserScreen> {
     setState(() {
       _isLoading = _myRoom == null; // Đã có dữ liệu cũ thì giữ nguyên trên màn hình, khỏi vòng xoay
       _errorMessage = "";
+      _chuaCoPhong = false;
     });
     try {
       var room = await UserAPI.getMyRoomInfo();
@@ -109,7 +112,8 @@ class _UserScreenState extends State<UserScreen> {
       if (!mounted) return;
       setState(() {
         final m = e.toString().replaceAll("Exception: ", "").trim();
-        _errorMessage = m.isEmpty ? "Không tải được thông tin phòng, hãy thử lại" : m;
+        _chuaCoPhong = m.contains("không có hợp đồng thuê phòng");
+        _errorMessage = _chuaCoPhong ? "" : (m.isEmpty ? "Không tải được thông tin phòng, hãy thử lại" : m);
         _isLoading = false;
       });
     }
@@ -544,6 +548,14 @@ class _UserScreenState extends State<UserScreen> {
   Widget _buildHomeTab() {
     if (_isLoading) {
       return const Center(child: CircularProgressIndicator(color: Colors.green));
+    }
+
+    if (_chuaCoPhong) {
+      return EmptyState(
+        icon: Icons.meeting_room_outlined,
+        message: "Bạn chưa được xếp phòng.\nKhi chủ trọ lập hợp đồng cho bạn, thông tin phòng và hóa đơn sẽ hiện ở đây.",
+        action: TextButton.icon(onPressed: _fetchMyRoom, icon: const Icon(Icons.refresh), label: const Text("Tải lại")),
+      );
     }
 
     if (_errorMessage.isNotEmpty) {
