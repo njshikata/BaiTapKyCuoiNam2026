@@ -453,7 +453,20 @@ public class SmartCardService {
     /** Đặt lại PIN – bước 1: server gửi mã 6 số về app người thuê. */
     @Transactional(readOnly = true)
     public java.util.Map<String, Object> requestPinReset(Long id) {
-        return pinService.requestAdminReset(owned(id));
+        SmartCard c = owned(id);
+        chuaKhoaDeDatLaiPin(c);
+        return pinService.requestAdminReset(c);
+    }
+
+    /**
+     * Nhập sai PIN hết lượt ở máy quẹt => máy quẹt tự KHÓA thẻ (server + chip). Chip đang khóa từ chối lệnh đặt PIN:
+     * trước đây người thuê đọc mã, chủ trọ nhập xong mới hỏng với "Lệnh quản trị thẻ bị từ chối" và mã bị tiêu mất.
+     */
+    private static void chuaKhoaDeDatLaiPin(SmartCard c) {
+        if (c.getStatus() == Enum.CardStatus.LOCKED) {
+            throw new IllegalArgumentException("Thẻ đang bị khóa (có thể do nhập sai PIN quá 5 lần ở máy quẹt). "
+                    + "Bấm \"Mở khóa\" thẻ trước – mở khóa cũng gỡ khóa PIN trên chip – rồi mới đặt lại PIN nếu người thuê quên PIN");
+        }
     }
 
     /** Đặt lại PIN – bước 2: nhập mã người thuê đọc => PIN ngẫu nhiên mới ghi xuống chip, trả về 1 lần. */
@@ -461,6 +474,7 @@ public class SmartCardService {
     public java.util.Map<String, Object> confirmPinReset(Long id, SmartCardDTO.PinResetConfirm req) {
         SmartCard c = owned(id);
         requireUsable(c);
+        chuaKhoaDeDatLaiPin(c);
         placeInReader(c.getCardUid());
         String pin = pinService.confirmAdminReset(c, req == null ? null : req.getRequestId(), req == null ? null : req.getCode());
         return java.util.Map.of("newPin", pin, "message", "Đã đặt lại PIN. Đưa PIN mới cho người thuê và nhắc họ đổi sang PIN riêng");

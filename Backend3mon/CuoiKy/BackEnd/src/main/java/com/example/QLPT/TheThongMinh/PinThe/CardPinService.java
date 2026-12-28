@@ -99,6 +99,10 @@ public class CardPinService {
     }
 
     private void writePin(String uid, String pin) {
+        // Server đã mở khóa nhưng máy quẹt chưa kịp gỡ khóa trên chip => gỡ trước (lệnh server ký), chip LOCKED từ chối đặt PIN
+        if ("LOCKED".equals(bridge.cardStatus(uid).path("state").asText(""))) {
+            secure.admin(uid, CardCrypto.INS_UNBLOCK_PIN, payload -> bridge.adminPin(uid, false, payload));
+        }
         secure.admin(uid, CardCrypto.INS_RESET_PIN, pin.getBytes(StandardCharsets.US_ASCII),
                 payload -> bridge.adminPin(uid, true, payload));
     }
