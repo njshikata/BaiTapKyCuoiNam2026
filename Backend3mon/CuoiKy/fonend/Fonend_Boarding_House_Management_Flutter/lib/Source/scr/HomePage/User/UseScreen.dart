@@ -450,7 +450,9 @@ class _UserScreenState extends State<UserScreen> {
                                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                         children: [
                                           const Text("⚡ Điện:"),
-                                          Text("Cũ: ${inv.oldElectricity} - Mới: ${inv.newElectricity} = ${inv.electricUsage} kWh", style: const TextStyle(fontWeight: FontWeight.bold)),
+                                          // Expanded + xuống dòng: chỉ số 8 chữ số trên máy 360dp từng tràn (vạch vàng đen)
+                                          const SizedBox(width: 8),
+                                          Expanded(child: Text("Cũ: ${inv.oldElectricity} - Mới: ${inv.newElectricity} = ${inv.electricUsage} kWh", textAlign: TextAlign.right, style: const TextStyle(fontWeight: FontWeight.bold))),
                                         ],
                                       ),
                                       const SizedBox(height: 4),
@@ -466,7 +468,8 @@ class _UserScreenState extends State<UserScreen> {
                                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                         children: [
                                           const Text("💧 Nước:"),
-                                          Text("Cũ: ${inv.oldWater} - Mới: ${inv.newWater} = ${inv.waterUsage} Khối", style: const TextStyle(fontWeight: FontWeight.bold)),
+                                          const SizedBox(width: 8),
+                                          Expanded(child: Text("Cũ: ${inv.oldWater} - Mới: ${inv.newWater} = ${inv.waterUsage} Khối", textAlign: TextAlign.right, style: const TextStyle(fontWeight: FontWeight.bold))),
                                         ],
                                       ),
                                       const SizedBox(height: 4),
@@ -484,7 +487,8 @@ class _UserScreenState extends State<UserScreen> {
                                       ...inv.extraServices.map((srv) => Row(
                                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                         children: [
-                                          Text("🔹 ${srv.serviceName}:"),
+                                          Expanded(child: Text("🔹 ${srv.serviceName}:")), // tên dịch vụ dài (tới 255 ký tự) từng tràn
+                                          const SizedBox(width: 8),
                                           Text(formatCurrency.format(srv.appliedPrice), style: const TextStyle(fontWeight: FontWeight.bold)),
                                         ],
                                       )),
