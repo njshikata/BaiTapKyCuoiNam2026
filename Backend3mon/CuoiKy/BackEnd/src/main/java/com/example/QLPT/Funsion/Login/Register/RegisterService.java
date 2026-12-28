@@ -28,7 +28,10 @@ public class RegisterService {
     @Transactional
     public String registerUser(RegisterDTO registerDTO) {
         // 1. Kiểm tra email đã tồn tại trong Database chưa
-        if (userRepository.findByEmail(registerDTO.getEmail()).isPresent()) {
+        // Email lưu mã hóa AES tất định theo đúng chuỗi => "An@x.vn" và "an@x.vn" từng thành 2 tài khoản (nhật ký #78)
+        registerDTO.setEmail(com.example.QLPT.Config.EmailChuan.chuan(registerDTO.getEmail()));
+        registerDTO.setFullName(registerDTO.getFullName().trim().replaceAll("\\s+", " "));
+        if (com.example.QLPT.Config.EmailChuan.daCo(userRepository, registerDTO.getEmail())) {
             throw new RuntimeException("Email này đã được đăng ký trong hệ thống!");
         }
         com.example.QLPT.Config.TrungLap.kiemSdtCccd(userRepository, null, registerDTO.getPhoneNumber(), registerDTO.getIdentityNumber());

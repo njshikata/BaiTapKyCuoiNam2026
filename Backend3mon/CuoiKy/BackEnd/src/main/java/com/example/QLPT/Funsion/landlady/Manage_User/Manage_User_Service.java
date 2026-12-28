@@ -102,7 +102,8 @@ public class Manage_User_Service {
         if (dto.getEmail() == null || dto.getEmail().isBlank()) {
             throw new IllegalArgumentException("Email không được để trống");
         }
-        if (userRepository.findByEmail(dto.getEmail()).isPresent()) {
+        dto.setEmail(com.example.QLPT.Config.EmailChuan.chuan(dto.getEmail()));
+        if (com.example.QLPT.Config.EmailChuan.daCo(userRepository, dto.getEmail())) {
             throw new RuntimeException("Email này đã tồn tại trong hệ thống!");
         }
 
@@ -292,10 +293,11 @@ public class Manage_User_Service {
 
     private User mapToEntity(Manage_User_DTO dto) {
         User user = new User();
-        user.setFullName(dto.getFullName());
+        // Chuẩn hóa giống updateUser: "  An   Nguyễn " không còn lưu (và in lên thẻ) nguyên khoảng trắng thừa (nhật ký #78)
+        user.setFullName(dto.getFullName() == null ? null : dto.getFullName().trim().replaceAll("\\s+", " "));
         user.setEmail(dto.getEmail());
-        user.setPhoneNumber(dto.getPhoneNumber());
-        user.setIdentityNumber(dto.getIdentityCard());
+        user.setPhoneNumber(rongThanhNull(dto.getPhoneNumber()));
+        user.setIdentityNumber(rongThanhNull(dto.getIdentityCard()));
 
         if (dto.getRole() != null && !dto.getRole().isEmpty()) {
             try {

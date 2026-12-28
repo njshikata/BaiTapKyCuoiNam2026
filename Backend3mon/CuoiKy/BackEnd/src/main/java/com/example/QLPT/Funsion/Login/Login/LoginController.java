@@ -46,6 +46,10 @@ public class LoginController {
         if (!captchaService.verify(loginDTO.getCaptchaId(), loginDTO.getCaptchaCode())) {
             return ResponseEntity.badRequest().body("Mã captcha không đúng hoặc đã hết hạn. Vui lòng nhập lại mã mới.");
         }
+        // Quy về đúng email đã lưu (email mới lưu chữ thường; tài khoản cũ có thể còn chữ hoa) – nhật ký kiểm thử #78
+        String nhap = loginDTO.getEmail();
+        loginDTO.setEmail(com.example.QLPT.Config.EmailChuan.tim(userRepository, nhap)
+                .map(com.example.QLPT.Enity.User::getEmail).orElse(com.example.QLPT.Config.EmailChuan.chuan(nhap)));
         long locked = loginAttempts.lockedSeconds(loginDTO.getEmail());
         if (locked > 0) {
             return ResponseEntity.status(429).body("Tài khoản tạm khóa đăng nhập do nhập sai nhiều lần. Thử lại sau "
