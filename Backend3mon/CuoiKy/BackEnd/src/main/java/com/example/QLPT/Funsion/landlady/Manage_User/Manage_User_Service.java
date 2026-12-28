@@ -107,9 +107,10 @@ public class Manage_User_Service {
         }
 
         com.example.QLPT.Config.TrungLap.kiemSdtCccd(userRepository, null, dto.getPhoneNumber(), dto.getIdentityCard());
+        // Trước đây thiếu mật khẩu (gọi API trực tiếp) => tài khoản mật khẩu "123456" ai cũng đoán được (nhật ký #77)
+        if (dto.getPassword() == null || dto.getPassword().isBlank()) throw new IllegalArgumentException("Mật khẩu không được để trống");
         User user = mapToEntity(dto);
-        // Mã hóa mật khẩu mặc định 123456
-        user.setPassword(passwordEncoder.encode(dto.getPassword() != null && !dto.getPassword().isBlank() ? dto.getPassword() : "123456"));
+        user.setPassword(passwordEncoder.encode(dto.getPassword()));
         user.setCreatedAt(LocalDateTime.now());
 
         user.setRole(Enum.Role.TENANT);
