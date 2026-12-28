@@ -24,6 +24,9 @@ import java.util.*;
 @Service
 @RequiredArgsConstructor
 public class SharedItemService {
+    @jakarta.persistence.PersistenceContext
+    private jakarta.persistence.EntityManager em;
+
 
     private static final Map<String, Integer> MAC_DINH = new LinkedHashMap<>();
     static {
@@ -114,6 +117,8 @@ public class SharedItemService {
         }
         if (quantity != null) {
             int sl = soLuong(quantity);
+            // Khóa dòng như lúc mượn (#66): không thì lượt mượn đang chạy chưa được đếm => số lượng < số đang mượn (#79)
+            com.example.QLPT.Config.KhoaDong.khoa(em, it, "shared_items", it.getId());
             long dang = loanRepository.countOpenOf(it.getId());
             if (sl < dang) throw new IllegalArgumentException("Đang có " + dang + " lượt mượn – số lượng không được nhỏ hơn " + dang);
             it.setQuantity(sl);
