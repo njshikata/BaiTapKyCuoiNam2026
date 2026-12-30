@@ -44,7 +44,7 @@ import java.util.Set;
  * Máy quẹt là THIẾT BỊ TIN CẬY: mọi request ký HMAC (CardGatewayAuthFilter), không dùng JWT người dùng.
  * Quy trình: cho thẻ vào -> nhập PIN (chip tự kiểm) -> chọn chức năng.
  *  - Ra/vào, tủ bưu kiện, mượn/trả: PIN + chữ ký RSA của chip trên challenge của server.
- *  - Nạp tiền / thanh toán: PIN (chip) + OTP lớp 2 do server gửi về điện thoại người thuê
+ *  - Thanh toán (máy quẹt KHÔNG nạp tiền, chỉ chủ trọ nạp): PIN (chip) + OTP lớp 2 gửi về điện thoại nếu người thuê bật
  *    + lệnh có chữ ký server trên nonce mới của chip; số dư nằm trong chip, chip tự cộng/trừ.
  */
 @Service

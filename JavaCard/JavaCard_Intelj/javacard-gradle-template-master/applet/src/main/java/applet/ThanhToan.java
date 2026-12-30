@@ -5,7 +5,7 @@ import javacard.framework.*;
 /**
  * VÍ TRÊN THẺ: NẠP TIỀN / THANH TOÁN.
  *  SỐ DƯ NẰM TRONG CHIP (EEPROM), chỉ chính chip cộng/trừ – server không sửa được số dư.
- *  - Nạp (CREDIT) : PIN đúng (kiểm TRÊN CHIP) + chữ ký server (khóa riêng thẻ) trên nonce mới của chip.
+ *  - Nạp (CREDIT) : KHÔNG cần PIN; bắt buộc chữ ký server (khóa riêng thẻ) trên nonce mới của chip. Server chỉ ký khi người thuê nhập đúng OTP.
  *  - Trừ (DEBIT)  : PIN đúng (kiểm TRÊN CHIP) + chữ ký server. Server chỉ ký khi người thuê nhập đúng OTP (lớp 2).
  *  - Mỗi lần nhập PIN chỉ dùng cho ĐÚNG 1 giao dịch; chặn vượt số dư tối đa / không đủ tiền ngay trên chip.
  *  - Biên lai     : thẻ ký SHA256withRSA( nonce || INS || amount || balance || txCounter ) bằng private key thẻ

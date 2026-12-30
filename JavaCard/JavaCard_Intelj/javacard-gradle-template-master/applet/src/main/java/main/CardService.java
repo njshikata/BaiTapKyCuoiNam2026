@@ -588,7 +588,6 @@ public class CardService {
         return new BridgeResult(200, "{\"signatureHex\":\"" + bytesToHex(res.getData()) + "\"}");
     }
 
-    /** Nạp tiền: PIN được kiểm TRÊN CHIP trước, rồi chip mới nhận lệnh nạp có chữ ký server. */
     /** Nạp: không cần PIN (chip chỉ cần lệnh có chữ ký server – server đã kiểm OTP người thuê). */
     public synchronized BridgeResult credit(String expectedUid, String pin, String payloadHex) {
         BridgeResult v = checkExpectedUid(expectedUid);
